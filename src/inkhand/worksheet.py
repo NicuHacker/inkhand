@@ -27,6 +27,7 @@ from __future__ import annotations
 
 import json
 import math
+from dataclasses import dataclass, field
 from pathlib import Path
 
 import cv2
@@ -171,6 +172,8 @@ def _section_lines(sec: dict, detected: list[PrintedLine], up: int) -> list[Prin
     if "line" in sec:                                   # a single line given explicitly
         ln = sec["line"]
         return [PrintedLine(ln["x0"], ln["x1"], tuple(ln["k"])).scaled(up)]
+    if "line_list" in sec:                              # explicit lines, top to bottom (e.g. picked in a browser)
+        return [PrintedLine(ln["x0"], ln["x1"], tuple(ln["k"])).scaled(up) for ln in sec["line_list"]]
     a, b = sec["lines"]
     out = []
     for i in range(a, b + 1):
@@ -180,6 +183,49 @@ def _section_lines(sec: dict, detected: list[PrintedLine], up: int) -> list[Prin
         x1 = o.get("x1", sec.get("x1", L.x1 - sec.get("x1_pad", 6)))
         out.append(L.with_span(x0, x1).scaled(up))
     return out
+
+
+@dataclass
+class Picture:
+    """A picture to glue into a frame: BGR image, frame corners TL, TR, BR, BL (photo pixels), inset (px)."""
+    image: np.ndarray
+    quad: list
+    inset: float = 14
+
+
+@dataclass
+class FilledPage:
+    name: str
+    photo: np.ndarray                 # BGR, upscaled, with handwriting and pictures
+    flat: np.ndarray | None = None    # perspective-corrected, whitened scan look (if a page quad was given)
+    a4: Image.Image | None = None     # `flat` centred on an A4 page at 300 dpi
+    log: list[str] = field(default_factory=list)
+
+
+def fill_page(photo: np.ndarray, hand: Hand, sections: list[dict], rng: np.random.Generator, *, up: int = 2,
+              ink=DARK_BLUE, pictures: list[Picture] = (), page_quad=None, name: str = "page") -> FilledPage:
+    """Write `sections` onto one photographed worksheet page (BGR array). Coordinates are photo pixels."""
+    detected = printed_lines(photo)
+    big = cv2.resize(photo, None, fx=up, fy=up, interpolation=cv2.INTER_CUBIC)
+    items, log = [], []
+    for sec in sections:
+        lines = _section_lines(sec, detected, up)
+        spacing = sec.get("line_spacing", line_spacing(lines) / up) * up * sec.get("spacing_scale", 1.0)
+        it, size, free = fit_on_lines(hand, lines, sec["text"], spacing, rng,
+                                      indent=sec.get("indent", True), hang=sec.get("hang", False))
+        log.append(f"{name}: {len(lines)} lines, size {size}, {free} left empty")
+        items += it
+    alpha = accumulate(big.shape[:2], items)
+    alpha = cv2.GaussianBlur(cv2.dilate(alpha, np.ones((2, 2), np.float32)), (3, 3), 0.9) ** 0.8
+    alpha = np.clip(alpha * (1 - 0.12 * rng.random(alpha.shape, dtype=np.float32)), 0, 1)
+    big = ink_on_photo(big, alpha, ink)
+    for pic in pictures:
+        big = paste_in_quad(big, pic.image, np.float32(pic.quad) * up, pic.inset * up)
+    page = FilledPage(name, big, log=log)
+    if page_quad is not None:
+        page.flat = flatten_page(big, np.float32(page_quad) * up)
+        page.a4 = on_a4(page.flat)
+    return page
 
 
 def run_job(job_path: str, hand: Hand, out_dir: str, log=print) -> list[str]:
@@ -193,33 +239,19 @@ def run_job(job_path: str, hand: Hand, out_dir: str, log=print) -> list[str]:
     out.mkdir(parents=True, exist_ok=True)
     a4_pages, files = [], []
     for pg in job["pages"]:
-        src = str(root / pg["image"])
-        photo = cv2.resize(cv2.imread(src), None, fx=up, fy=up, interpolation=cv2.INTER_CUBIC)
-        detected = printed_lines(src)
-        items = []
-        for sec in pg.get("sections", []):
-            lines = _section_lines(sec, detected, up)
-            spacing = sec.get("line_spacing", line_spacing(lines) / up) * up * sec.get("spacing_scale", 1.0)
-            it, size, free = fit_on_lines(hand, lines, sec["text"], spacing, rng,
-                                          indent=sec.get("indent", True), hang=sec.get("hang", False))
-            log(f"  {pg['name']}: {len(lines)} lines, size {size}, {free} left empty")
-            items += it
-        alpha = accumulate(photo.shape[:2], items)
-        alpha = cv2.GaussianBlur(cv2.dilate(alpha, np.ones((2, 2), np.float32)), (3, 3), 0.9) ** 0.8
-        alpha = np.clip(alpha * (1 - 0.12 * rng.random(alpha.shape, dtype=np.float32)), 0, 1)
-        photo = ink_on_photo(photo, alpha, ink)
-        for im in pg.get("images", []):
-            pic = cv2.imread(str(root / im["file"]))
-            photo = paste_in_quad(photo, pic, np.float32(im["quad"]) * up, im.get("inset", 14) * up)
+        pictures = [Picture(cv2.imread(str(root / im["file"])), im["quad"], im.get("inset", 14))
+                    for im in pg.get("images", [])]
+        page = fill_page(cv2.imread(str(root / pg["image"])), hand, pg.get("sections", []), rng, up=up, ink=ink,
+                         pictures=pictures, page_quad=pg.get("page_quad"), name=pg["name"])
+        for line in page.log:
+            log(f"  {line}")
         full = out / f"{pg['name']}.jpg"
-        cv2.imwrite(str(full), photo, [cv2.IMWRITE_JPEG_QUALITY, 94])
+        cv2.imwrite(str(full), page.photo, [cv2.IMWRITE_JPEG_QUALITY, 94])
         files.append(str(full))
-        if "page_quad" in pg:
-            flat = flatten_page(photo, np.float32(pg["page_quad"]) * up)
-            cv2.imwrite(str(out / f"{pg['name']}_flat.jpg"), flat, [cv2.IMWRITE_JPEG_QUALITY, 95])
-            a4 = on_a4(flat)
-            a4.save(out / f"{pg['name']}_A4.jpg", quality=95, dpi=(300, 300))
-            a4_pages.append(a4)
+        if page.flat is not None:
+            cv2.imwrite(str(out / f"{pg['name']}_flat.jpg"), page.flat, [cv2.IMWRITE_JPEG_QUALITY, 95])
+            page.a4.save(out / f"{pg['name']}_A4.jpg", quality=95, dpi=(300, 300))
+            a4_pages.append(page.a4)
             files += [str(out / f"{pg['name']}_flat.jpg"), str(out / f"{pg['name']}_A4.jpg")]
     if a4_pages:
         pdf = out / f"{job.get('name', 'worksheet')}.pdf"

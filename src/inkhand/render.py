@@ -22,6 +22,7 @@ class PageStyle:
     line_mm: float = 8.0
     size: float = 1.12          # writer's natural letter size relative to the line (the sheet was written smaller)
     paper: str = "ruled"        # "ruled" | "blank" | path to a background image
+    background: np.ndarray | None = None   # RGB image used as the paper; overrides `paper` (no file access)
     ink: tuple[int, int, int] = BALLPOINT_BLUE
     bold: int = 1
     indent: bool = True
@@ -33,6 +34,8 @@ class PageStyle:
 
 
 def _paper(style: PageStyle, w: int, h: int, line_px: float, first_y: float, margin_l: float) -> np.ndarray:
+    if style.background is not None:
+        return cv2.resize(style.background, (w, h)).astype(np.float32)
     if style.paper not in ("ruled", "blank") and os.path.exists(style.paper):
         bg = cv2.cvtColor(cv2.imread(style.paper), cv2.COLOR_BGR2RGB)
         return cv2.resize(bg, (w, h)).astype(np.float32)
@@ -94,8 +97,8 @@ def layout(hand: Hand, text: str, style: PageStyle, rng: np.random.Generator):
     return [p for p in pages if p], (W, H, line_px, first_y, L)
 
 
-def render_text(hand: Hand, text: str, out: str, style: PageStyle | None = None, seed: int = 1) -> list[str]:
-    """Render `text` to PNG/JPG (one file per page) or a multi-page PDF, chosen by `out`'s extension."""
+def render_pages(hand: Hand, text: str, style: PageStyle | None = None, seed: int = 1) -> list[np.ndarray]:
+    """Render `text` as handwritten pages, in memory. Returns one RGB uint8 array per page."""
     style = style or PageStyle()
     rng = np.random.default_rng(seed)
     pages, (W, H, line_px, first_y, L) = layout(hand, text, style, rng)
@@ -104,15 +107,27 @@ def render_text(hand: Hand, text: str, out: str, style: PageStyle | None = None,
         bg = _paper(style, W, H, line_px, first_y, L)
         alpha = pen(accumulate((H, W), items), rng, bold=style.bold)
         imgs.append(ink_on_white(bg, alpha, style.ink))
+    return imgs
+
+
+def save_pages(imgs: list[np.ndarray], out: str, dpi: int = 300) -> list[str]:
+    """Write pages to PNG/JPG (one file per page) or a multi-page PDF, chosen by `out`'s extension."""
     os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
     stem, ext = os.path.splitext(out)
     if ext.lower() == ".pdf":
         ims = [Image.fromarray(i) for i in imgs]
-        ims[0].save(out, save_all=True, append_images=ims[1:], resolution=style.dpi)
+        ims[0].save(out, save_all=True, append_images=ims[1:], resolution=dpi)
         return [out]
+    params = [cv2.IMWRITE_JPEG_QUALITY, 95] if ext.lower() in (".jpg", ".jpeg") else []
     files = []
     for n, img in enumerate(imgs):
         fn = out if len(imgs) == 1 else f"{stem}_{n + 1}{ext}"
-        cv2.imwrite(fn, cv2.cvtColor(img, cv2.COLOR_RGB2BGR), [cv2.IMWRITE_JPEG_QUALITY, 95])
+        cv2.imwrite(fn, cv2.cvtColor(img, cv2.COLOR_RGB2BGR), params)
         files.append(fn)
     return files
+
+
+def render_text(hand: Hand, text: str, out: str, style: PageStyle | None = None, seed: int = 1) -> list[str]:
+    """Render `text` to PNG/JPG (one file per page) or a multi-page PDF, chosen by `out`'s extension."""
+    style = style or PageStyle()
+    return save_pages(render_pages(hand, text, style, seed), out, style.dpi)
