@@ -16,3 +16,7 @@ examples/genealogy-lab/tree.html
 
 # web API runtime store: uploads and built libraries
 var/
+
+# web app
+node_modules/
+web/dist/
