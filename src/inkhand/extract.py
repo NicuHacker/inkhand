@@ -33,7 +33,7 @@ def _window(ch: str) -> tuple[float, float]:
 
 
 class SheetExtractor:
-    def __init__(self, image: str, layout: dict):
+    def __init__(self, image: str | np.ndarray, layout: dict):
         self.L = layout
         self.S = layout["scale"]
         self.SP = layout["line_spacing_px"]
@@ -193,6 +193,8 @@ class SheetExtractor:
         return meta
 
 
-def extract_sheet(image: str, layout_path: str, out_dir: str) -> dict:
-    layout = json.load(open(layout_path, encoding="utf-8"))
+def extract_sheet(image: str | np.ndarray, layout: str | dict, out_dir: str) -> dict:
+    """Cut the glyphs out of an alphabet-sheet photo (path or BGR array) using a layout (path or dict)."""
+    if not isinstance(layout, dict):
+        layout = json.load(open(layout, encoding="utf-8"))
     return SheetExtractor(image, layout).run(out_dir)

@@ -1,39 +1,12 @@
-"""Tests run on a synthetic handwriting library, so they need none of the personal sample data."""
-import json
-
+"""Engine tests. They run on the synthetic library from conftest.py, so they need no personal sample data."""
 import cv2
 import numpy as np
-import pytest
 
-from inkhand import Hand, PageStyle, render_text
+from inkhand import Hand, PageStyle, render_pages, render_text
 from inkhand.hand import transform
 from inkhand.ink import ink_mask
-from inkhand.rules import PrintedLine
-from inkhand.worksheet import fit_on_lines, paste_in_quad
-
-SP = 74.0
-CHARS = "abcdefghijklmnopqrstuvwxyzăâîșțABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.,;:!?-()"
-
-
-@pytest.fixture(scope="module")
-def lib_dir(tmp_path_factory):
-    """Draw each character 3 times with OpenCV's Hershey font as a stand-in for real glyphs."""
-    d = tmp_path_factory.mktemp("lib")
-    (d / "glyphs").mkdir()
-    fonts = [cv2.FONT_HERSHEY_SCRIPT_SIMPLEX, cv2.FONT_HERSHEY_SIMPLEX, cv2.FONT_HERSHEY_DUPLEX]
-    meta = {"source_line_spacing": SP, "glyphs": {}}
-    for ch in CHARS:
-        label = ch.encode("ascii", "replace").decode()
-        for v, font in enumerate(fonts):
-            img = np.zeros((110, 90), np.uint8)
-            cv2.putText(img, label, (10, 75), font, 1.6, 255, 3, cv2.LINE_AA)
-            ys, xs = np.nonzero(img)
-            crop = img[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
-            fn = f"glyphs/u{ord(ch):04x}_{v}.png"
-            cv2.imwrite(str(d / fn), crop)
-            meta["glyphs"].setdefault(ch, []).append({"file": fn, "baseline": float(75 - ys.min()), "sp": SP})
-    json.dump(meta, open(d / "lib.json", "w", encoding="utf-8"), ensure_ascii=False)
-    return d
+from inkhand.rules import PrintedLine, printed_lines
+from inkhand.worksheet import fill_page, fit_on_lines, paste_in_quad
 
 
 def test_pick_never_repeats_a_variant_twice_in_a_row(lib_dir):
@@ -96,3 +69,50 @@ def test_paste_in_quad_keeps_page_size():
     pic = np.zeros((100, 250, 3), np.uint8)
     out = paste_in_quad(page, pic, [[50, 50], [550, 60], [545, 350], [55, 340]], inset=10)
     assert out.shape == page.shape and out.mean() < page.mean()
+
+
+def test_render_pages_matches_render_text(lib_dir, tmp_path):
+    style = PageStyle(dpi=80)
+    pages = render_pages(Hand(lib_dir), "în memorie", style, seed=4)
+    files = render_text(Hand(lib_dir), "în memorie", str(tmp_path / "p.png"), style, seed=4)
+    assert len(pages) == len(files) == 1
+    assert np.array_equal(pages[0], cv2.cvtColor(cv2.imread(files[0]), cv2.COLOR_BGR2RGB))
+
+
+def test_fresh_hand_output_depends_only_on_the_seed(lib_dir):
+    hand, style = Hand(lib_dir), PageStyle(dpi=60)
+    first = render_pages(hand.fresh(), "abc abc", style, seed=9)[0]
+    render_pages(hand, "something else entirely", style, seed=1)     # leaves variant memory on `hand`
+    again = render_pages(hand.fresh(), "abc abc", style, seed=9)[0]
+    assert np.array_equal(first, again)
+
+
+def test_disabled_variants_are_never_picked(lib_dir):
+    hand = Hand(lib_dir).fresh(disabled={"u0061_0", "u0061_2"})
+    rng = np.random.default_rng(0)
+    assert {hand.pick("a", rng).id for _ in range(50)} == {"u0061_1"}
+    assert len(hand.glyphs["a"]) == 3                                   # still listed
+
+
+def test_character_with_every_variant_disabled_counts_as_missing(lib_dir):
+    hand = Hand(lib_dir, disabled={"u0021_0", "u0021_1", "u0021_2"})    # "!"
+    assert not hand.has("!") and hand.has("?")
+
+
+def test_printed_lines_accepts_an_array(tmp_path):
+    img = np.full((400, 800, 3), 235, np.uint8)
+    for y in (100, 160, 220):
+        cv2.line(img, (60, y), (740, y + 4), (40, 40, 40), 2)
+    cv2.imwrite(str(tmp_path / "ws.png"), img)
+    from_array, from_path = printed_lines(img), printed_lines(str(tmp_path / "ws.png"))
+    assert len(from_array) == 3 and from_array == from_path
+
+
+def test_fill_page_writes_on_explicit_lines(lib_dir):
+    photo = np.full((400, 800, 3), 235, np.uint8)
+    lines = [{"x0": 60, "x1": 740, "k": [0.0, float(y)]} for y in (100, 160, 220)]
+    sections = [{"line_list": lines, "text": ["scris pe linii"], "indent": False}]
+    quad = [[20, 20], [780, 20], [780, 380], [20, 380]]
+    page = fill_page(photo, Hand(lib_dir), sections, np.random.default_rng(2), up=1, page_quad=quad)
+    assert page.photo.shape == photo.shape and page.photo.mean() < photo.mean()     # ink went down
+    assert page.flat is not None and page.a4.size == (2480, 3508)

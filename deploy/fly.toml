@@ -1,0 +1,38 @@
+# Fly.io config for the API. From the repository root:
+#   fly launch --no-deploy --copy-config --config deploy/fly.toml   # first time: pick your own app name
+#   fly volumes create inkhand_data --size 1 --config deploy/fly.toml
+#   fly deploy --config deploy/fly.toml --dockerfile deploy/Dockerfile
+#
+# No demo library is configured here on purpose: the public server only holds what visitors upload,
+# and it expires after INKHAND_TTL_DAYS. Opt in to a public demo deliberately, if at all.
+app = "inkhand-api"            # change to your Fly app name
+primary_region = "otp"         # Bucharest
+# The Dockerfile is passed explicitly with --dockerfile (see above), so there is no [build] section.
+
+[env]
+  INKHAND_CORS_ORIGINS = "https://YOUR-FRONTEND.vercel.app"
+  INKHAND_TTL_DAYS = "7"
+  INKHAND_WORKERS = "1"
+
+[[mounts]]
+  source = "inkhand_data"
+  destination = "/data"
+
+[http_service]
+  internal_port = 8000
+  force_https = true
+  auto_stop_machines = "stop"
+  auto_start_machines = true
+  min_machines_running = 0
+
+  [[http_service.checks]]
+    method = "GET"
+    path = "/api/healthz"
+    interval = "30s"
+    timeout = "5s"
+    grace_period = "20s"
+
+[[vm]]
+  memory = "1gb"
+  cpu_kind = "shared"
+  cpus = 1

@@ -13,3 +13,6 @@ __pycache__/
 examples/genealogy-lab/make_tree.py
 examples/genealogy-lab/tree*.jpg
 examples/genealogy-lab/tree.html
+
+# web API runtime store: uploads and built libraries
+var/

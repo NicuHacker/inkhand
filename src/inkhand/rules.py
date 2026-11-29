@@ -10,7 +10,14 @@ from scipy.signal import find_peaks
 from .ink import paper_background
 
 
-def notebook_rules(path: str, ink: np.ndarray, x0: int = 200, x1: int = 1360, strip: int = 80,
+def _read(src: str | np.ndarray) -> np.ndarray:
+    img = cv2.imread(src) if isinstance(src, str) else src
+    if img is None:
+        raise FileNotFoundError(src)
+    return img
+
+
+def notebook_rules(src: str | np.ndarray, ink: np.ndarray, x0: int = 200, x1: int = 1360, strip: int = 80,
                    min_gap: int = 45) -> list[np.poly1d]:
     """Fit each light-blue ruled line of a notebook photo as y = f(x) (linear or quadratic).
 
@@ -18,7 +25,7 @@ def notebook_rules(path: str, ink: np.ndarray, x0: int = 200, x1: int = 1360, st
     "blue minus red" peaks on the rules. Peaks are then chained across strips and
     fitted robustly, which copes with the gentle curve of a page lying on a desk.
     """
-    img = cv2.imread(path).astype(np.float32)
+    img = _read(src).astype(np.float32)
     n = img / np.maximum(paper_background(img), 1)
     cyan = np.clip((n[:, :, 0] - n[:, :, 2]) * 6, 0, 1)
     cyan[ink > 0.3] = 0                                         # ink would create false peaks
@@ -75,9 +82,9 @@ class PrintedLine:
         return PrintedLine(self.x0 if x0 is None else x0, self.x1 if x1 is None else x1, self.k)
 
 
-def printed_lines(path: str, min_width: int = 250) -> list[PrintedLine]:
-    """Detect the long dark answer lines printed on a photographed worksheet, top to bottom."""
-    img = cv2.imread(path)
+def printed_lines(src: str | np.ndarray, min_width: int = 250) -> list[PrintedLine]:
+    """Detect the long dark answer lines printed on a photographed worksheet (path or BGR array), top to bottom."""
+    img = _read(src)
     g = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY).astype(np.float32)
     bg = cv2.medianBlur(g.astype(np.uint8), 41).astype(np.float32)
     dark = (np.clip((bg - g) / np.maximum(bg, 1), 0, 1) > 0.18).astype(np.uint8)

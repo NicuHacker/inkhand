@@ -66,6 +66,31 @@ corners of any frames to paste a picture into, and the corners of the page for f
 
 ![Generated text on a ruled page](docs/images/rendered_sample.jpg)
 
+### Web API
+
+The engine also runs behind a small FastAPI server, which the upcoming web app talks to.
+
+```bash
+pip install -e ".[dev,api]"
+inkhand-api --demo-lib data/lib --demo-editable --reload   # http://127.0.0.1:8000/docs
+```
+
+```bash
+curl -X POST http://127.0.0.1:8000/api/render -H "Content-Type: application/json"      -d '{"library_id": "demo", "text": "Salut!", "style": {"dpi": 150}}' -o hi.png
+```
+
+| Endpoint | What it does |
+|---|---|
+| `POST /api/render` | text + style → PNG/JPEG page or multi-page PDF (`X-Page-Count`, `X-Missing-Chars` headers) |
+| `POST /api/samples`, `POST /api/libraries`, `GET /api/jobs/{id}` | upload an alphabet sheet, build a library in the background, follow its progress |
+| `GET /api/libraries/{id}/glyphs`, `PATCH …/glyphs/{variant}` | every variant of every character; switch variants on or off |
+| `POST /api/worksheets`, `…/pictures`, `…/fill` | upload a worksheet page (lines are detected), add pictures, write on chosen lines |
+
+Uploads are stored without their metadata under random ids, with no listing endpoint, and are
+deleted after 7 days (`INKHAND_TTL_DAYS`). Settings are `INKHAND_*` environment variables, listed
+in [`src/inkhand_api/config.py`](src/inkhand_api/config.py). A container and a Fly.io config are
+in [`deploy/`](deploy/); the image never contains `data/`.
+
 ## Project layout
 
 ```
@@ -81,10 +106,14 @@ src/inkhand/
   template.py    printable sample sheet with alignment markers
   preview.py     contact sheet of the library
   cli.py         `inkhand` command
+src/inkhand_api/  FastAPI server: a thin layer over the engine (engine.py is its only import of it)
+  routers/       render, samples + libraries, worksheets
+  store.py       uploads and libraries on disk, random ids, expiry
+deploy/          Dockerfile, compose file, Fly.io config
 layouts/         where each character sits on a given alphabet sheet
 data/            your samples and generated libraries (git-ignored)
 examples/        sample text, worksheet job example
-tests/           run on a synthetic glyph set, no personal data needed
+tests/           run on a synthetic glyph set, no personal data needed (tests/api: the server)
 ```
 
 ## Design choices

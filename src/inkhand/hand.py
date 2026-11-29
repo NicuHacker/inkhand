@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import unicodedata
+from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -18,29 +19,57 @@ class Glyph:
     alpha: np.ndarray      # float32 [0,1], 1 = ink
     baseline: float        # px from top of `alpha`
     sp: float              # line spacing of the source sheet, px
+    id: str = ""           # variant id = PNG file stem, e.g. "u0041_1"
 
 
 class Hand:
-    """The writer's glyph library. `pick` never returns the same variant of a letter twice in a row."""
+    """The writer's glyph library. `pick` never returns the same variant of a letter twice in a row.
 
-    def __init__(self, lib_dir: str | Path):
+    `disabled` holds variant ids that are never picked (a character whose variants are all disabled
+    counts as missing). `glyphs` always lists every variant, disabled or not.
+    """
+
+    def __init__(self, lib_dir: str | Path, disabled: Iterable[str] = ()):
         lib_dir = Path(lib_dir)
         meta = json.load(open(lib_dir / "lib.json", encoding="utf-8"))
         self.glyphs: dict[str, list[Glyph]] = {
-            ch: [Glyph(cv2.imread(str(lib_dir / v["file"]), 0).astype(np.float32) / 255.0, v["baseline"], v["sp"])
+            ch: [Glyph(cv2.imread(str(lib_dir / v["file"]), 0).astype(np.float32) / 255.0, v["baseline"], v["sp"],
+                       Path(v["file"]).stem)
                  for v in vs]
             for ch, vs in meta["glyphs"].items()
         }
+        self._set_disabled(disabled)
+
+    def _set_disabled(self, disabled: Iterable[str]) -> None:
+        self.disabled = frozenset(disabled)
+        self._pool = {ch: kept for ch, vs in self.glyphs.items()
+                      if (kept := [g for g in vs if g.id not in self.disabled])}
         self._last: dict[str, int] = {}
+
+    def fresh(self, disabled: Iterable[str] | None = None) -> Hand:
+        """A copy that shares the decoded glyph images but has its own variant memory.
+
+        Rendering with a fresh copy makes the output depend only on the seed, not on what was written
+        before, and lets concurrent renders share one loaded library safely.
+        """
+        h = object.__new__(Hand)
+        h.glyphs = self.glyphs
+        h._set_disabled(self.disabled if disabled is None else disabled)
+        return h
+
+    @property
+    def sp(self) -> float:
+        """Line spacing of the source sheet (px); all glyph metrics are relative to it."""
+        return next(iter(self.glyphs.values()))[0].sp
 
     def has(self, ch: str) -> bool:
         return self._resolve(ch) is not None
 
     def _resolve(self, ch: str):
-        if ch in self.glyphs:
-            return self.glyphs[ch]
+        if ch in self._pool:
+            return self._pool[ch]
         base = unicodedata.normalize("NFD", ch)[0]
-        return self.glyphs.get(ALIASES.get(ch, base))
+        return self._pool.get(ALIASES.get(ch, base))
 
     def pick(self, ch: str, rng: np.random.Generator) -> Glyph | None:
         vs = self._resolve(ch)
