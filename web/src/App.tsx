@@ -1,0 +1,55 @@
+import { useState } from "react";
+import { ApiError } from "./api/client";
+import type { Library } from "./api/types";
+import { StatusScreen } from "./components/StatusScreen";
+import { Editor } from "./Editor";
+import { useLibrary } from "./hooks/useLibrary";
+
+function LibraryBadge({ library }: { library: Library }) {
+  return (
+    <p className="rounded-full border border-line bg-panel px-3 py-1 text-xs text-muted">
+      <span className="font-medium text-fg">{library.is_demo ? "Demo library" : "Your library"}</span>
+      {" · "}{library.char_count} characters · {library.enabled_count} glyphs
+    </p>
+  );
+}
+
+export default function App() {
+  // ?library=<id> writes with a library built through the API; otherwise the API's demo library.
+  const [requested] = useState(() => new URLSearchParams(window.location.search).get("library"));
+  const { state, retry } = useLibrary(requested);
+
+  return (
+    <div className="mx-auto flex min-h-dvh max-w-7xl flex-col px-4 py-5 sm:px-6 lg:px-8">
+      <header className="mb-6 flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="font-serif text-3xl leading-none text-accent">inkhand</h1>
+          <p className="mt-1.5 text-sm text-muted">Your own handwriting, from a few phone photos.</p>
+        </div>
+        {state.status === "ready" && <LibraryBadge library={state.library} />}
+      </header>
+
+      <main className="flex-1">
+        {state.status === "ready" ? (
+          state.library.status === "ready" ? (
+            <Editor library={state.library} config={state.config} />
+          ) : (
+            <StatusScreen onRetry={retry} state={{
+              status: "error", config: state.config,
+              error: new ApiError(409, state.library.status === "building"
+                ? "This library is still being built. Try again in a few seconds."
+                : `This library could not be built: ${state.library.error ?? "unknown error"}`),
+            }} />
+          )
+        ) : (
+          <StatusScreen state={state} onRetry={retry} />
+        )}
+      </main>
+
+      <footer className="mt-10 border-t border-line pt-4 text-xs text-muted">
+        Your text stays in this browser and is sent only to your inkhand API to be written. No fonts, no
+        machine learning: every letter is cut from a photo of real handwriting.
+      </footer>
+    </div>
+  );
+}
