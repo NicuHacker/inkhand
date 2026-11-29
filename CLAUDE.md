@@ -10,9 +10,10 @@ fonts or ML. It is a portfolio project, so code quality, docs, and visuals matte
 
 ## Commands
 ```bash
-pip install -e ".[dev]"
+pip install -e ".[dev,api]"
 pytest -q                                   # synthetic glyph set, no personal data needed
 ruff check src tests
+INKHAND_DEMO_LIB=data/lib INKHAND_DEMO_EDITABLE=1 inkhand-api --reload     # API on :8000, docs at /docs
 
 inkhand extract data/samples/alphabet_sheet.jpg layouts/nicu_alphabet_sheet.json   # -> data/raw
 inkhand build --layout layouts/nicu_alphabet_sheet.json                            # -> data/lib
@@ -32,7 +33,25 @@ After touching extraction or library code, rerun `extract` + `build` + `contact`
 5. `hand.py`: `Hand` (variant picking, aliases ş→ș), `transform`, `Variation`, `word_glyphs`.
 6. `render.py`: `PageStyle`, `layout` (word wrap + line drift), `render_text`.
 7. `compose.py`: alpha accumulation, the `pen` look, `ink_on_white` vs `ink_on_photo` (multiply).
-8. `worksheet.py`: `fit_on_lines` (shrinks until text fits), `paste_in_quad`, `flatten_page`, `run_job`.
+8. `worksheet.py`: `fit_on_lines` (shrinks until text fits), `paste_in_quad`, `flatten_page`, `fill_page`
+   (arrays in, `FilledPage` out), `run_job` (the job-file wrapper around it).
+
+The web API lives in `src/inkhand_api/`. `engine.py` is the only module there that imports `inkhand`; routers
+call it and never the engine directly. `store.py` owns everything on disk under `var/`.
+
+## API conventions
+- **Render with `hand.fresh(...)`, never with a shared `Hand`.** `Hand` remembers the last variant per
+  letter; `fresh()` shares the decoded glyphs but resets that memory and applies the disabled set, so the
+  same seed always gives the same bytes. `HandCache` holds the shared, decoded copies.
+- **Never let request data become a path.** Ids are validated against `ID_RE` (or `"demo"`) before any
+  filesystem access, layout names against `LAYOUT_ID`, variant ids against `VARIANT_ID`. `StyleIn.paper` is a
+  literal, never a file path (`PageStyle.paper` would accept one).
+- **Errors.** Raise `ValueError` with a sentence for the user in engine/job code; anything else is logged
+  and the client gets a generic message. `store.NotFound` becomes a 404.
+- **The demo library's files are never written.** Its variant toggles go to `var/libraries/demo/` and are
+  refused unless `INKHAND_DEMO_EDITABLE` is set (on a public server every visitor would share them).
+- API tests use the synthetic library as the demo and monkeypatch `engine.build`; real extraction can't run
+  in tests without personal data. After touching the build path, run the real sheet through the API by hand.
 
 ## Conventions and gotchas
 - **Units.** Glyph metrics are in source pixels, with `sp` = the source sheet's rule spacing (74 px for Nicu's
