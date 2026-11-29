@@ -1,0 +1,18 @@
+# Keep the build context small, and keep personal data out of images.
+.git
+.venv
+**/__pycache__
+.pytest_cache
+.ruff_cache
+*.egg-info
+
+# personal: handwriting, worksheet photos, family details, generated files
+data/
+out/
+var/
+examples/genealogy-lab/
+
+# not needed to run the API
+docs/
+tests/
+web/
