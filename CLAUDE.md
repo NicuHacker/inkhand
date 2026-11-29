@@ -55,6 +55,20 @@ After touching extraction or library code, rerun `extract` + `build` + `contact`
 - Images in `docs/images/` are the only handwriting meant to be public. Ask before adding more.
 - Don't add features whose purpose is imitating someone else's handwriting or signatures.
 
+## Git workflow
+- **A branch per feature.** Every new feature gets its own branch (`feat/web-backend`,
+  `feat/glyph-grid`, `fix/...`, `docs/...`). Never work directly on `main`.
+- **Small commits.** Commit after every piece that works, with a clear message saying what changed
+  and why.
+- **Green before every commit.** Run `pytest -q` and `ruff check src tests` first. Never commit if
+  either fails.
+- **Check for private data before every commit.** Run `git status` and confirm nothing from `data/`,
+  `out/`, `examples/genealogy-lab/job.json`, `make_tree.py` or `tree*` is staged. See the Privacy
+  section above.
+- **Finish through a Pull Request.** When a feature is done, push the branch and open a PR with
+  `gh pr create`: what changed, how to test it locally, and screenshots for anything with a UI.
+  Merge into `main` only after Nicu has approved it.
+
 ## Next work
 See `ROADMAP.md`. The next big piece is v0.2: a FastAPI + React/Vite web app (the owner's stack is
 React, Supabase, Vercel, Netlify). Keep the Python package as the engine, with the web app as a thin client.
