@@ -1,0 +1,135 @@
+"""The only module that imports the inkhand engine. Routers call these functions and nothing else."""
+from __future__ import annotations
+
+import io
+import json
+import threading
+from collections import OrderedDict
+from pathlib import Path
+
+import cv2
+import numpy as np
+from PIL import Image
+
+from inkhand import Hand, PageStyle, blank_page, render_pages
+from inkhand.extract import extract_sheet
+from inkhand.library import REQUIRED, build_library
+from inkhand.rules import PrintedLine, printed_lines
+from inkhand.worksheet import FilledPage, Picture, fill_page
+
+PAGE_MM = {"a4": (210.0, 297.0), "a5": (148.0, 210.0), "letter": (215.9, 279.4)}
+MEDIA = {"png": "image/png", "jpeg": "image/jpeg", "pdf": "application/pdf"}
+
+
+def hex_to_rgb(color: str) -> tuple[int, int, int]:
+    return tuple(int(color[i:i + 2], 16) for i in (1, 3, 5))
+
+
+# -- libraries ---------------------------------------------------------------------------------
+class HandCache:
+    """Decoded libraries kept in memory (decoding the glyph PNGs is the slow part of loading).
+
+    Keyed by folder + lib.json mtime, so a rebuilt library is picked up. Callers always render
+    with `hand.fresh(...)`, never with the cached object itself.
+    """
+
+    def __init__(self, size: int = 8):
+        self.size, self._items, self._lock = size, OrderedDict(), threading.Lock()
+
+    def get(self, lib_dir: Path) -> Hand:
+        lib_dir = Path(lib_dir)
+        key = (str(lib_dir.resolve()), (lib_dir / "lib.json").stat().st_mtime_ns)
+        with self._lock:
+            if key in self._items:
+                self._items.move_to_end(key)
+                return self._items[key]
+        hand = Hand(lib_dir)
+        with self._lock:
+            self._items[key] = hand
+            while len(self._items) > self.size:
+                self._items.popitem(last=False)
+        return hand
+
+
+def library_index(lib_dir: Path) -> dict:
+    """lib.json as the engine writes it: {source_line_spacing, glyphs: {char: [{file, baseline, sp}]}, missing}."""
+    return json.loads((Path(lib_dir) / "lib.json").read_text(encoding="utf-8"))
+
+
+def variant_id(entry: dict) -> str:
+    return Path(entry["file"]).stem
+
+
+def coverage(index: dict, disabled: set[str]) -> dict:
+    glyphs = index["glyphs"]
+    usable = {ch for ch, vs in glyphs.items() if any(variant_id(v) not in disabled for v in vs)}
+    return {
+        "char_count": len(glyphs),
+        "glyph_count": sum(len(vs) for vs in glyphs.values()),
+        "enabled_count": sum(variant_id(v) not in disabled for vs in glyphs.values() for v in vs),
+        "missing": [c for c in REQUIRED if c not in usable],
+    }
+
+
+def build(photo: np.ndarray, layout: dict, workdir: Path, report) -> dict:
+    """Extract glyphs from an alphabet-sheet photo and build the library into workdir/lib."""
+    report("finding ink and ruled lines", 0.1)
+    try:
+        raw = extract_sheet(photo, layout, str(workdir / "raw"))
+    except (KeyError, IndexError, TypeError) as e:
+        raise ValueError("This photo does not match the chosen layout: its ruled lines or rows are not "
+                         "where the layout expects them.") from e
+    if not raw["glyphs"]:
+        raise ValueError("No handwriting was found where the layout expects it.")
+    report("cleaning glyphs and building missing characters", 0.6)
+    lib = build_library(workdir / "raw", workdir / "lib", skip=layout.get("skip_variants", []))
+    report("done", 1.0)
+    return {"char_count": len(lib["glyphs"]), "glyph_count": sum(len(v) for v in lib["glyphs"].values()),
+            "missing": lib["missing"]}
+
+
+# -- rendering ---------------------------------------------------------------------------------
+def page_style(style) -> PageStyle:
+    return PageStyle(dpi=style.dpi, page_mm=PAGE_MM[style.page], line_mm=style.line_mm, size=style.size,
+                     paper=style.paper, ink=hex_to_rgb(style.ink), bold=style.bold, indent=style.indent)
+
+
+def missing_chars(hand: Hand, text: str) -> list[str]:
+    return sorted({c for c in text if not c.isspace() and not hand.has(c)})
+
+
+def render(hand: Hand, text: str, style) -> list[np.ndarray]:
+    """RGB pages. An empty or unwritable text gives one blank page, so a live preview always has a page."""
+    ps = page_style(style)
+    return render_pages(hand, text, ps, seed=style.seed) or [blank_page(ps)]
+
+
+def encode(pages: list[np.ndarray], fmt: str, dpi: int, page: int = 0, rgb: bool = True) -> bytes:
+    """PDF gets every page; PNG/JPEG get page `page`. `rgb=False` means the arrays are BGR (OpenCV order)."""
+    if fmt == "pdf":
+        ims = [Image.fromarray(p if rgb else cv2.cvtColor(p, cv2.COLOR_BGR2RGB)) for p in pages]
+        buf = io.BytesIO()
+        ims[0].save(buf, format="PDF", save_all=True, append_images=ims[1:], resolution=dpi)
+        return buf.getvalue()
+    img = cv2.cvtColor(pages[page], cv2.COLOR_RGB2BGR) if rgb else pages[page]
+    params = [cv2.IMWRITE_JPEG_QUALITY, 92] if fmt == "jpeg" else []
+    ok, data = cv2.imencode(".png" if fmt == "png" else ".jpg", img, params)
+    if not ok:
+        raise RuntimeError("image encoding failed")
+    return data.tobytes()
+
+
+# -- worksheets --------------------------------------------------------------------------------
+def detect_lines(photo: np.ndarray) -> list[PrintedLine]:
+    return printed_lines(photo)
+
+
+def fill(photo: np.ndarray, hand: Hand, sections: list[dict], pictures: list[tuple[np.ndarray, list, float]],
+         page_quad, ink: str, seed: int, up: int) -> FilledPage:
+    try:
+        return fill_page(photo, hand, sections, np.random.default_rng(seed), up=up, ink=hex_to_rgb(ink),
+                         pictures=[Picture(img, quad, inset) for img, quad, inset in pictures],
+                         page_quad=page_quad)
+    except ValueError as e:                     # fit_on_lines: does not fit, even at the smallest size
+        raise ValueError("The text does not fit on the chosen lines, even written small. "
+                         "Pick more lines or shorten the text.") from e
