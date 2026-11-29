@@ -50,6 +50,14 @@ def _paper(style: PageStyle, w: int, h: int, line_px: float, first_y: float, mar
     return img
 
 
+def blank_page(style: PageStyle | None = None) -> np.ndarray:
+    """An empty page in `style`: the paper and its rules, nothing written. RGB uint8."""
+    style = style or PageStyle()
+    k = style.px_per_mm
+    W, H = int(style.page_mm[0] * k), int(style.page_mm[1] * k)
+    return _paper(style, W, H, style.line_mm * k, style.first_line_mm * k, style.margins_mm[0] * k).astype(np.uint8)
+
+
 def layout(hand: Hand, text: str, style: PageStyle, rng: np.random.Generator):
     """Word-wrap text into pages. Returns a list of pages, each a list of (alpha, x, y_top)."""
     k = style.px_per_mm
