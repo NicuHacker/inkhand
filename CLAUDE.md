@@ -14,6 +14,8 @@ pip install -e ".[dev,api]"
 pytest -q                                   # synthetic glyph set, no personal data needed
 ruff check src tests
 inkhand-api --demo-lib data/lib --demo-editable --reload   # API on :8000, docs at /docs (or python -m inkhand_api.main ...)
+npm --prefix web run dev                    # web app on :5173, proxies /api to :8000
+npm --prefix web test; npm --prefix web run lint; npm --prefix web run typecheck
 
 inkhand extract data/samples/alphabet_sheet.jpg layouts/nicu_alphabet_sheet.json   # -> data/raw
 inkhand build --layout layouts/nicu_alphabet_sheet.json                            # -> data/lib
@@ -38,6 +40,17 @@ After touching extraction or library code, rerun `extract` + `build` + `contact`
 
 The web API lives in `src/inkhand_api/`. `engine.py` is the only module there that imports `inkhand`; routers
 call it and never the engine directly. `store.py` owns everything on disk under `var/`.
+
+## Web app conventions (`web/`)
+- **The web app holds no handwriting logic.** Everything visual about the writing comes from `POST /api/render`;
+  the app only collects inputs and shows pages. Types in `web/src/api/types.ts` mirror `schemas.py`: change both.
+- **Live preview = `useRender`.** A request is identified by its serialised inputs; the newest key aborts the one in
+  flight, and "pending" means "the key on screen is not the current key". Don't add a second fetch path for previews.
+- **React Hooks lint rules are on** (incl. `set-state-in-effect`, `refs`, `purity`): set state only in async
+  callbacks inside effects, derive everything else during render.
+- **No third-party requests** from the page: no web fonts, icon CDNs or analytics.
+- Tests fake the API behind `fetch` (`web/src/test/fakeApi.ts`), so they need no server. After UI changes, also run
+  the app against the real API and look at it, in light and dark mode and at phone width.
 
 ## API conventions
 - **Render with `hand.fresh(...)`, never with a shared `Hand`.** `Hand` remembers the last variant per
@@ -79,8 +92,8 @@ call it and never the engine directly. `store.py` owns everything on disk under 
   `feat/glyph-grid`, `fix/...`, `docs/...`). Never work directly on `main`.
 - **Small commits.** Commit after every piece that works, with a clear message saying what changed
   and why.
-- **Green before every commit.** Run `pytest -q` and `ruff check src tests` first. Never commit if
-  either fails.
+- **Green before every commit.** Run `pytest -q` and `ruff check src tests` first, and for changes under
+  `web/` also `npm test`, `npm run lint` and `npm run typecheck` there. Never commit if any of them fails.
 - **Check for private data before every commit.** Run `git status` and confirm nothing from `data/`,
   `out/`, `examples/genealogy-lab/job.json`, `make_tree.py` or `tree*` is staged. See the Privacy
   section above.

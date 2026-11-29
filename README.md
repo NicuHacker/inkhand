@@ -66,6 +66,17 @@ corners of any frames to paste a picture into, and the corners of the page for f
 
 ![Generated text on a ruled page](docs/images/rendered_sample.jpg)
 
+### Web app
+
+Type, and watch it appear in your handwriting, with ink, paper, size and spacing controls and
+PNG / JPG / PDF export. Start the API (below), then:
+
+```bash
+cd web && npm install && npm run dev        # http://localhost:5173
+```
+
+See [`web/README.md`](web/README.md).
+
 ### Web API
 
 The engine also runs behind a small FastAPI server, which the upcoming web app talks to.
@@ -110,6 +121,7 @@ src/inkhand_api/  FastAPI server: a thin layer over the engine (engine.py is its
   routers/       render, samples + libraries, worksheets
   store.py       uploads and libraries on disk, random ids, expiry
 deploy/          Dockerfile, compose file, Fly.io config
+web/             React + Vite + Tailwind front end (talks only to the API)
 layouts/         where each character sits on a given alphabet sheet
 data/            your samples and generated libraries (git-ignored)
 examples/        sample text, worksheet job example
