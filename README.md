@@ -72,7 +72,7 @@ The engine also runs behind a small FastAPI server, which the upcoming web app t
 
 ```bash
 pip install -e ".[dev,api]"
-INKHAND_DEMO_LIB=data/lib INKHAND_DEMO_EDITABLE=1 inkhand-api --reload   # http://127.0.0.1:8000/docs
+inkhand-api --demo-lib data/lib --demo-editable --reload   # http://127.0.0.1:8000/docs
 ```
 
 ```bash

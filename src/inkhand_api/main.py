@@ -1,6 +1,6 @@
 """The FastAPI application.
 
-    inkhand-api --reload                         # dev server on http://127.0.0.1:8000, docs at /docs
+    inkhand-api --demo-lib data/lib --demo-editable --reload    # dev server on :8000, docs at /docs
     uvicorn inkhand_api.main:create_app --factory
 """
 from __future__ import annotations
@@ -9,6 +9,7 @@ import argparse
 import asyncio
 import contextlib
 import logging
+import os
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
@@ -76,7 +77,13 @@ def run(argv: list[str] | None = None) -> None:
     p.add_argument("--host", default="127.0.0.1")
     p.add_argument("--port", type=int, default=8000)
     p.add_argument("--reload", action="store_true", help="restart on code changes (development)")
+    p.add_argument("--demo-lib", help="serve this library folder as the demo (sets INKHAND_DEMO_LIB)")
+    p.add_argument("--demo-editable", action="store_true", help="allow toggling demo variants (local use only)")
     a = p.parse_args(argv)
+    if a.demo_lib:                              # via the environment, so --reload's worker process sees it too
+        os.environ["INKHAND_DEMO_LIB"] = a.demo_lib
+    if a.demo_editable:
+        os.environ["INKHAND_DEMO_EDITABLE"] = "1"
     uvicorn.run("inkhand_api.main:create_app", factory=True, host=a.host, port=a.port, reload=a.reload)
 
 

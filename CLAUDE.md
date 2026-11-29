@@ -13,7 +13,7 @@ fonts or ML. It is a portfolio project, so code quality, docs, and visuals matte
 pip install -e ".[dev,api]"
 pytest -q                                   # synthetic glyph set, no personal data needed
 ruff check src tests
-INKHAND_DEMO_LIB=data/lib INKHAND_DEMO_EDITABLE=1 inkhand-api --reload     # API on :8000, docs at /docs
+inkhand-api --demo-lib data/lib --demo-editable --reload   # API on :8000, docs at /docs (or python -m inkhand_api.main ...)
 
 inkhand extract data/samples/alphabet_sheet.jpg layouts/nicu_alphabet_sheet.json   # -> data/raw
 inkhand build --layout layouts/nicu_alphabet_sheet.json                            # -> data/lib
