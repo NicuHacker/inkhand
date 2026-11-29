@@ -1,0 +1,60 @@
+# CLAUDE.md
+
+Guidance for Claude Code when working in this repository.
+
+## What this is
+`inkhand` reproduces one person's handwriting (the repo owner, Nicu) from phone photos. It extracts real
+glyphs from an alphabet sheet into a library with several variants per character, then renders new
+text with natural variation. It can also write directly onto photographed worksheets. It does not use
+fonts or ML. It is a portfolio project, so code quality, docs, and visuals matter.
+
+## Commands
+```bash
+pip install -e ".[dev]"
+pytest -q                                   # synthetic glyph set, no personal data needed
+ruff check src tests
+
+inkhand extract data/samples/alphabet_sheet.jpg layouts/nicu_alphabet_sheet.json   # -> data/raw
+inkhand build --layout layouts/nicu_alphabet_sheet.json                            # -> data/lib
+inkhand write examples/sample.txt out/sample.jpg --seed 2
+inkhand contact --out out/contact.png
+inkhand lines data/worksheets/page_99.jpg
+inkhand fill examples/genealogy-lab/job.json --out out/lab
+```
+After touching extraction or library code, rerun `extract` + `build` + `contact`. Then open
+`out/contact.png` and a rendered page and look at them. Visual regressions don't show up in unit tests.
+
+## Pipeline and where things live
+1. `ink.py`: soft ink mask = darkness after dividing by a median-blurred paper estimate, from G/R channels.
+2. `rules.py`: `notebook_rules` (light-blue rules, strip peaks + robust poly fit) and `printed_lines` (dark worksheet lines).
+3. `extract.py`: `SheetExtractor`, driven by a layout JSON in `layouts/`.
+4. `library.py`: `build_library` drops bad variants, `clean`s crumbs, and synthesises `,` `Ș` `ș` `:` `;` `„` `”` `–` from real strokes.
+5. `hand.py`: `Hand` (variant picking, aliases ş→ș), `transform`, `Variation`, `word_glyphs`.
+6. `render.py`: `PageStyle`, `layout` (word wrap + line drift), `render_text`.
+7. `compose.py`: alpha accumulation, the `pen` look, `ink_on_white` vs `ink_on_photo` (multiply).
+8. `worksheet.py`: `fit_on_lines` (shrinks until text fits), `paste_in_quad`, `flatten_page`, `run_job`.
+
+## Conventions and gotchas
+- **Units.** Glyph metrics are in source pixels, with `sp` = the source sheet's rule spacing (74 px for Nicu's
+  sheet). Render scale = target line spacing / `sp` × size. Don't hard-code pixel sizes; express them as
+  fractions of line spacing.
+- **Layout coordinates** in `layouts/*.json` are "display units" (the photo scaled to 1008 px wide). Multiply
+  by `scale` (1.5) to get real pixels. Rows are numbered by ruled line; `rule_index_offset` maps row → detected rule.
+- **Determinism.** Everything random goes through a single `np.random.Generator` passed in; same seed means the
+  same output (there's a test for this). `fit_on_lines` saves and restores the RNG state between size attempts.
+- The extraction heuristics in `extract.py` (`_window`, the `DESCENDERS` and `MARKS` sets, cutting bridges between
+  rows, ruled-line remnants) were tuned visually on the real sheet. If you change them, compare the glyph
+  counts (currently 82 chars / 251 raw variants → 90 chars / 275 glyphs) and the contact sheet before and after.
+- Text and comments are in English. User-facing sample text is in Romanian, the writer's language.
+- Glyph PNGs are 8-bit alpha (255 = ink). Never save glyphs as JPEG.
+
+## Privacy (important)
+- `data/` holds the owner's handwriting, worksheet photos (copyrighted textbook pages), and family details.
+  It is git-ignored and must stay out of commits. The same goes for `examples/genealogy-lab/job.json`
+  (it contains family names) and anything in `out/`.
+- Images in `docs/images/` are the only handwriting meant to be public. Ask before adding more.
+- Don't add features whose purpose is imitating someone else's handwriting or signatures.
+
+## Next work
+See `ROADMAP.md`. The next big piece is v0.2: a FastAPI + React/Vite web app (the owner's stack is
+React, Supabase, Vercel, Netlify). Keep the Python package as the engine, with the web app as a thin client.

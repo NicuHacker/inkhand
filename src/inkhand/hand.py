@@ -1,0 +1,106 @@
+"""A loaded handwriting: picks glyph variants and applies natural per-letter variation."""
+from __future__ import annotations
+
+import json
+import unicodedata
+from dataclasses import dataclass
+from pathlib import Path
+
+import cv2
+import numpy as np
+
+ALIASES = {"ş": "ș", "ţ": "ț", "Ş": "Ș", "Ţ": "Ț", "“": "”", "«": "„", "»": "”", "—": "–",
+           "’": "'", "‘": "'", "…": "."}
+
+
+@dataclass
+class Glyph:
+    alpha: np.ndarray      # float32 [0,1], 1 = ink
+    baseline: float        # px from top of `alpha`
+    sp: float              # line spacing of the source sheet, px
+
+
+class Hand:
+    """The writer's glyph library. `pick` never returns the same variant of a letter twice in a row."""
+
+    def __init__(self, lib_dir: str | Path):
+        lib_dir = Path(lib_dir)
+        meta = json.load(open(lib_dir / "lib.json", encoding="utf-8"))
+        self.glyphs: dict[str, list[Glyph]] = {
+            ch: [Glyph(cv2.imread(str(lib_dir / v["file"]), 0).astype(np.float32) / 255.0, v["baseline"], v["sp"])
+                 for v in vs]
+            for ch, vs in meta["glyphs"].items()
+        }
+        self._last: dict[str, int] = {}
+
+    def has(self, ch: str) -> bool:
+        return self._resolve(ch) is not None
+
+    def _resolve(self, ch: str):
+        if ch in self.glyphs:
+            return self.glyphs[ch]
+        base = unicodedata.normalize("NFD", ch)[0]
+        return self.glyphs.get(ALIASES.get(ch, base))
+
+    def pick(self, ch: str, rng: np.random.Generator) -> Glyph | None:
+        vs = self._resolve(ch)
+        if not vs:
+            return None
+        i = int(rng.integers(len(vs)))
+        if len(vs) > 1 and self._last.get(ch) == i:
+            i = (i + 1 + int(rng.integers(len(vs) - 1))) % len(vs)
+        self._last[ch] = i
+        return vs[i]
+
+
+def transform(img: np.ndarray, bl: float, scale: float, angle_deg: float, shear: float):
+    """Scale, rotate and shear a glyph around its baseline. Returns (alpha, new_baseline) or None."""
+    h, w = img.shape
+    pad = int(0.25 * max(h, w)) + 4
+    img = np.pad(img, pad)
+    cx, cy = img.shape[1] / 2, pad + bl
+    M = cv2.getRotationMatrix2D((cx, cy), angle_deg, scale)
+    M[0, 1] += shear * scale
+    M[0, 2] -= shear * scale * cy
+    H, W = img.shape
+    Wo, Ho = int(W * scale) + 2, int(H * scale) + 2
+    M[0, 2] += Wo / 2 - cx                    # keep the glyph centred on the (smaller or larger) canvas
+    M[1, 2] += Ho / 2 - cy
+    out = cv2.warpAffine(img, M, (Wo, Ho), flags=cv2.INTER_CUBIC)
+    newbl = M[1, 0] * cx + M[1, 1] * cy + M[1, 2]
+    ys, xs = np.nonzero(out > 0.04)
+    if not len(ys):
+        return None
+    y0, x0 = ys.min(), xs.min()
+    return np.clip(out[y0:ys.max() + 1, x0:xs.max() + 1], 0, 1), newbl - y0
+
+
+@dataclass
+class Variation:
+    """How much a single handwritten letter wanders. Units: fraction of line spacing / degrees."""
+    size_jitter: float = 0.035
+    rotation_deg: float = 1.4
+    shear: float = 0.03
+    pressure: tuple[float, float] = (0.82, 1.0)
+    letter_gap: float = 0.012
+    letter_gap_jitter: float = 0.015
+    word_space: float = 0.42
+    word_space_jitter: float = 0.18
+    baseline_jitter: float = 0.018
+    word_shift: float = 0.025
+
+
+def word_glyphs(hand: Hand, word: str, scale: float, rng: np.random.Generator, var: Variation):
+    """Prepare the transformed glyphs of one word: list of (alpha, baseline)."""
+    out = []
+    for ch in word:
+        g = hand.pick(ch, rng)
+        if g is None:
+            continue
+        t = transform(g.alpha, g.baseline, scale * rng.normal(1.0, var.size_jitter),
+                      rng.normal(0, var.rotation_deg), rng.normal(0, var.shear))
+        if t is None:
+            continue
+        a, bl = t
+        out.append((a * rng.uniform(*var.pressure), bl))
+    return out

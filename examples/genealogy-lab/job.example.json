@@ -1,0 +1,27 @@
+{
+ "_comment": "Structure of a worksheet job. Coordinates are pixels of the original photo. Run `inkhand lines <photo>` to see the detected line numbers. Copy to job.json (git-ignored) and fill in your own pages and text.",
+ "name": "my_worksheet",
+ "upscale": 2,
+ "ink": [22, 30, 104],
+ "seed": 7,
+ "pages": [
+  {
+   "name": "page_1",
+   "image": "data/worksheets/page_1.jpg",
+   "sections": [
+    {"line": {"x0": 292, "x1": 440, "k": [-0.005, 158.0]}, "line_spacing": 34, "indent": false,
+     "text": ["01.12.2026"]},
+    {"lines": [0, 9], "x0": 128, "x1_pad": 4, "indent": true,
+     "text": ["First paragraph written across lines 0 to 9, wrapping automatically.",
+              "A second paragraph starts on a new line."]},
+    {"lines": [10, 20], "overrides": {"0": {"x1": 990}}, "spacing_scale": 0.9, "indent": false,
+     "text": ["1. A numbered point.", "2. Another one."]}
+   ],
+   "images": [
+    {"file": "examples/genealogy-lab/tree_wide.jpg",
+     "quad": [[112, 1074], [972, 1053], [975, 1371], [83, 1400]], "inset": 14}
+   ],
+   "page_quad": [[150, 69], [1003, 118], [1158, 1483], [32, 1543]]
+  }
+ ]
+}

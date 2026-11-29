@@ -1,0 +1,15 @@
+# personal data: your handwriting, photos, generated libraries
+data/*
+!data/README.md
+out/
+examples/genealogy-lab/job.json
+
+__pycache__/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.venv/
+# genealogy example contains family names
+examples/genealogy-lab/make_tree.py
+examples/genealogy-lab/tree*.jpg
+examples/genealogy-lab/tree.html
