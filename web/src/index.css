@@ -1,0 +1,58 @@
+@import "tailwindcss";
+
+/* Paper-and-desk palette. Theme variables are plain CSS custom properties, so dark mode just
+   redefines them; the handwritten page itself always stays white paper. */
+@theme {
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+  --font-serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+
+  --color-desk: #ece6dc;
+  --color-panel: #fbf9f6;
+  --color-line: #e2dbcf;
+  --color-fg: #24211d;
+  --color-muted: #6f695f;
+  --color-accent: #2b3a8f;
+  --color-accent-soft: #e4e7f6;
+  --color-warn: #8a5a00;
+  --color-warn-soft: #fbf0d9;
+  --color-danger: #9b2c2c;
+  --color-danger-soft: #fbe7e7;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-desk: #1a1917;
+    --color-panel: #24221f;
+    --color-line: #3a3631;
+    --color-fg: #ece7df;
+    --color-muted: #a59f95;
+    --color-accent: #a9b6ff;
+    --color-accent-soft: #2c3150;
+    --color-warn: #f0c46a;
+    --color-warn-soft: #3a2f17;
+    --color-danger: #f3a5a5;
+    --color-danger-soft: #3d2222;
+  }
+}
+
+html {
+  background: var(--color-desk);
+  color: var(--color-fg);
+}
+
+body {
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

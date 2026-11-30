@@ -16,19 +16,19 @@ router = APIRouter(prefix="/api", tags=["render"])
 def render(ctx: Ctx, body: RenderIn) -> Response:
     """Render text in a library's handwriting.
 
-    PNG and JPEG return one page (`page`); PDF returns every page. Response headers:
-    `X-Page-Count`, `X-Page-Index`, and `X-Missing-Chars` (comma-separated code points of characters
-    the library cannot write, e.g. `U+00E9`). Empty text gives a blank page.
+    PNG and JPEG return one page (`page`, clamped to the last page, so a live preview never breaks
+    when the text gets shorter); PDF returns every page. Response headers: `X-Page-Count`,
+    `X-Page-Index` (the page actually returned), and `X-Missing-Chars` (comma-separated code points
+    of characters the library cannot write, e.g. `U+00E9`). Empty text gives a blank page.
     """
     if len(body.text) > ctx.settings.max_text_chars:
         raise HTTPException(413, f"The text is longer than {ctx.settings.max_text_chars} characters.")
     hand = ready_hand(ctx, body.library_id)
     pages = engine.render(hand, body.text, body.style)
-    if body.format != "pdf" and body.page >= len(pages):
-        raise HTTPException(422, f"Page {body.page} does not exist; the text fills {len(pages)} page(s).")
-    data = engine.encode(pages, body.format, body.style.dpi, body.page)
+    page = min(body.page, len(pages) - 1)
+    data = engine.encode(pages, body.format, body.style.dpi, page)
     missing = ",".join(f"U+{ord(c):04X}" for c in engine.missing_chars(hand, body.text))
-    headers = {"X-Page-Count": str(len(pages)), "X-Page-Index": str(body.page), "X-Missing-Chars": missing,
+    headers = {"X-Page-Count": str(len(pages)), "X-Page-Index": str(page), "X-Missing-Chars": missing,
                "Cache-Control": "no-store"}
     if body.format == "pdf":
         headers["Content-Disposition"] = 'attachment; filename="inkhand.pdf"'

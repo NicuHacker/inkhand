@@ -1,0 +1,113 @@
+import { render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it, vi } from "vitest";
+import App from "./App";
+import * as download from "./lib/download";
+import { fakeApi, unreachableApi } from "./test/fakeApi";
+
+const lastRender = (renders: { text: string }[]) => renders.at(-1);
+
+describe("App", () => {
+  it("loads the demo library and shows a live preview of the sample text", async () => {
+    const { renders } = fakeApi();
+    render(<App />);
+    expect(await screen.findByText(/Demo library/)).toBeInTheDocument();
+    expect(await screen.findByRole("img", { name: /Handwritten page 1 of 1/ })).toHaveAttribute("src", "blob:test/1");
+    expect(lastRender(renders)?.text).toMatch(/^Dragă jurnalule/);
+    expect(screen.getByText("Up to date")).toBeInTheDocument();
+  });
+
+  it("re-renders what you type, and remembers it", async () => {
+    const user = userEvent.setup();
+    const { renders } = fakeApi();
+    render(<App />);
+    const box = await screen.findByRole("textbox", { name: /Text to write by hand/ });
+    await user.clear(box);
+    await user.type(box, "Bună ziua");
+    await waitFor(() => expect(lastRender(renders)?.text).toBe("Bună ziua"));
+    expect(JSON.parse(localStorage.getItem("inkhand.text") ?? "null")).toBe("Bună ziua");
+  });
+
+  it("sends style changes with the render", async () => {
+    const user = userEvent.setup();
+    const { renders } = fakeApi();
+    render(<App />);
+    await screen.findByRole("img");
+    await user.click(screen.getByRole("radio", { name: "Red" }));
+    await user.click(screen.getByRole("radio", { name: "Blank" }));
+    await waitFor(() => expect(renders.at(-1)?.style).toMatchObject({ ink: "#a3262a", paper: "blank" }));
+    await user.click(screen.getByRole("button", { name: /New variation/ }));
+    await waitFor(() => expect(renders.at(-1)?.style.seed).not.toBe(1));
+  });
+
+  it("warns about characters the library cannot write", async () => {
+    fakeApi({ renderReply: () => ({ missing: "U+0436,U+2713" }) });
+    render(<App />);
+    const note = await screen.findByText(/has no/);
+    expect(within(note).getByText("ж ✓")).toBeInTheDocument();
+  });
+
+  it("pages through long text", async () => {
+    const user = userEvent.setup();
+    const { renders } = fakeApi({ renderReply: (req) => ({ pageCount: 3, pageIndex: Math.min(req.page, 2) }) });
+    render(<App />);
+    expect(await screen.findByText("1 / 3")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Next page" }));
+    expect(await screen.findByText("2 / 3")).toBeInTheDocument();          // the counter answers at once
+    await waitFor(() => expect(renders.at(-1)?.page).toBe(1));             // the request follows the debounce
+    expect(screen.getByRole("button", { name: /PNG, this page/ })).toHaveTextContent("page 2");
+  });
+
+  it("adds up quick clicks on the page arrows", async () => {
+    const user = userEvent.setup();
+    const { renders } = fakeApi({ renderReply: (req) => ({ pageCount: 4, pageIndex: Math.min(req.page, 3) }) });
+    render(<App />);
+    expect(await screen.findByText("1 / 4")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Next page" }));
+    await user.click(screen.getByRole("button", { name: "Next page" }));     // before the first page arrives
+    expect(screen.getByText("3 / 4")).toBeInTheDocument();
+    await waitFor(() => expect(renders.at(-1)?.page).toBe(2));
+    expect(await screen.findByRole("img", { name: /page 3 of 4/ })).toBeInTheDocument();
+  });
+
+  it("exports a 300 dpi PDF of every page", async () => {
+    const user = userEvent.setup();
+    const saved = vi.spyOn(download, "downloadBlob").mockImplementation(() => {});
+    const { renders } = fakeApi();
+    render(<App />);
+    await screen.findByRole("img");
+    await user.click(screen.getByRole("button", { name: /Download PDF/ }));
+    await waitFor(() => expect(saved).toHaveBeenCalledOnce());
+    expect(saved.mock.calls[0]?.[1]).toBe("inkhand.pdf");
+    expect(renders.at(-1)).toMatchObject({ format: "pdf", style: { dpi: 300 } });
+  });
+
+  it("pauses and explains when the text is over the limit", async () => {
+    const user = userEvent.setup();
+    const { renders } = fakeApi({ config: { max_text_chars: 10 } });
+    render(<App />);
+    const box = await screen.findByRole("textbox", { name: /Text to write by hand/ });
+    await user.clear(box);
+    await user.type(box, "short");
+    await waitFor(() => expect(lastRender(renders)?.text).toBe("short"));
+    const count = renders.length;
+    await user.type(box, " but now too long");
+    expect(await screen.findByText(/Too long to write/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Download PDF/ })).toBeDisabled();
+    await new Promise((r) => setTimeout(r, 400));
+    expect(renders).toHaveLength(count);
+  });
+
+  it("explains how to start the API when it isn't running", async () => {
+    unreachableApi();
+    render(<App />);
+    expect(await screen.findByText("The inkhand API isn't running")).toBeInTheDocument();
+    expect(screen.getByText(/python -m inkhand_api.main --demo-lib data\/lib/)).toBeInTheDocument();
+  });
+
+  it("says so when there is no library to write with", async () => {
+    fakeApi({ config: { demo_library: null } });
+    render(<App />);
+    expect(await screen.findByText("No handwriting library yet")).toBeInTheDocument();
+  });
+});

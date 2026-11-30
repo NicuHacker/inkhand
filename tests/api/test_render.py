@@ -42,7 +42,8 @@ def test_long_text_pages_through(client):
     assert pages >= 2
     second = render(client, text, style={"page": "a5", "line_mm": 14}, page=1)
     assert second.status_code == 200 and second.content != r.content
-    assert render(client, text, style={"page": "a5", "line_mm": 14}, page=pages).status_code == 422
+    past_the_end = render(client, text, style={"page": "a5", "line_mm": 14}, page=pages + 3)
+    assert past_the_end.status_code == 200 and past_the_end.headers["x-page-index"] == str(pages - 1)
 
 
 def test_empty_text_gives_a_blank_page(client):
