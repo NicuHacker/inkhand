@@ -1,4 +1,4 @@
-import type { ApiConfig, Library, RenderRequest, RenderResult } from "./types";
+import type { ApiConfig, GlyphChar, Library, RenderRequest, RenderResult, Variant } from "./types";
 
 /** Empty in development (Vite proxies /api); the deployed API's origin in production. */
 const BASE = (import.meta.env.VITE_API_BASE ?? "").replace(/\/+$/, "");
@@ -53,6 +53,23 @@ export function getConfig(signal?: AbortSignal): Promise<ApiConfig> {
 
 export function getLibrary(id: string, signal?: AbortSignal): Promise<Library> {
   return getJson<Library>(`/api/libraries/${encodeURIComponent(id)}`, signal);
+}
+
+export function getGlyphs(libraryId: string, signal?: AbortSignal): Promise<GlyphChar[]> {
+  return getJson<GlyphChar[]>(`/api/libraries/${encodeURIComponent(libraryId)}/glyphs`, signal);
+}
+
+export async function setVariantEnabled(libraryId: string, variantId: string, enabled: boolean): Promise<Variant> {
+  const res = await request(
+    `/api/libraries/${encodeURIComponent(libraryId)}/glyphs/${encodeURIComponent(variantId)}`,
+    { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ enabled }) },
+  );
+  return res.json() as Promise<Variant>;
+}
+
+/** Full URL of a variant's PNG drawn in `ink` (#rrggbb) on a transparent background. */
+export function glyphImageUrl(variant: Variant, ink: string): string {
+  return `${BASE}${variant.url}?ink=${ink.replace("#", "")}`;
 }
 
 export async function render(req: RenderRequest, signal?: AbortSignal): Promise<RenderResult> {
