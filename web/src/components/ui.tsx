@@ -24,12 +24,12 @@ export function Segmented<T extends string>({ label, value, options, onChange }:
   return (
     <fieldset>
       <legend className="mb-1.5 text-xs font-medium text-muted">{label}</legend>
-      <div className="inline-flex rounded-lg border border-line bg-desk/60 p-0.5">
+      <div className="inline-flex max-w-full overflow-x-auto rounded-lg border border-line bg-desk/60 p-0.5">
         {options.map((o) => (
           <label key={o.value} className="relative">
             <input type="radio" name={name} value={o.value} checked={value === o.value}
                    onChange={() => onChange(o.value)} className="peer sr-only" />
-            <span className="block cursor-pointer rounded-md px-3 py-1 text-sm text-muted transition
+            <span className="block cursor-pointer whitespace-nowrap rounded-md px-3 py-1 text-sm text-muted transition
                              peer-checked:bg-panel peer-checked:text-fg peer-checked:shadow-sm
                              peer-focus-visible:outline-2 peer-focus-visible:outline-accent">
               {o.label}

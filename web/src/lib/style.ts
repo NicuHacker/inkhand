@@ -77,3 +77,12 @@ export function sanitizeStyle(raw: unknown): Style {
     seed: Math.round(clamp(s.seed, [0, MAX_SEED, 1], d.seed)),
   };
 }
+
+/** The ink colour chosen in the editor (remembered in localStorage), for showing glyphs in it elsewhere. */
+export function storedInk(): string {
+  try {
+    return sanitizeStyle(JSON.parse(localStorage.getItem("inkhand.style") ?? "null")).ink;
+  } catch {
+    return DEFAULT_STYLE.ink;
+  }
+}
