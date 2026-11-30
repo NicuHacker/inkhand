@@ -3,8 +3,8 @@ from __future__ import annotations
 
 import re
 
-from fastapi import APIRouter, HTTPException
-from fastapi.responses import FileResponse
+from fastapi import APIRouter, HTTPException, Query
+from fastapi.responses import FileResponse, Response
 
 from .. import engine
 from ..schemas import CharOut, JobOut, LibraryCreate, LibraryCreated, LibraryOut, VariantOut, VariantPatch
@@ -94,11 +94,16 @@ def list_glyphs(ctx: Ctx, lib_id: str) -> list[CharOut]:
 
 
 @router.get("/libraries/{lib_id}/glyphs/{variant_id}.png", response_class=FileResponse)
-def glyph_png(ctx: Ctx, lib_id: str, variant_id: str):
-    """One variant as an 8-bit alpha PNG (255 = ink)."""
+def glyph_png(ctx: Ctx, lib_id: str, variant_id: str,
+              ink: str | None = Query(None, pattern=r"^[0-9a-fA-F]{6}$",
+                                      description="hex colour without #: returns ink on transparent (RGBA)")):
+    """One variant: the stored 8-bit alpha mask (255 = ink), or with `ink`, coloured ink on transparent."""
     _, entry = _find_variant(_ready_index(ctx, lib_id), variant_id)
-    return FileResponse(ctx.store.lib_dir(lib_id) / entry["file"], media_type="image/png",
-                        headers={"Cache-Control": "private, max-age=86400"})
+    path = ctx.store.lib_dir(lib_id) / entry["file"]
+    headers = {"Cache-Control": "private, max-age=86400"}
+    if ink:
+        return Response(engine.tinted_glyph(path, f"#{ink}"), media_type="image/png", headers=headers)
+    return FileResponse(path, media_type="image/png", headers=headers)
 
 
 @router.patch("/libraries/{lib_id}/glyphs/{variant_id}")
