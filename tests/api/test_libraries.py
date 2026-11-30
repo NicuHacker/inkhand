@@ -2,6 +2,9 @@
 import hashlib
 import shutil
 
+import cv2
+import numpy as np
+
 from inkhand_api import engine
 
 from .helpers import decode, png_bytes, upload, wait_for_job, worksheet_image
@@ -23,6 +26,19 @@ def test_glyph_listing_and_png(client):
     png = client.get(v["url"])
     assert png.status_code == 200 and png.headers["content-type"] == "image/png"
     assert decode(png.content).shape[:2] == (v["height"], v["width"])
+
+
+def test_glyph_png_in_ink_colour(client):
+    raw = client.get("/api/libraries/demo/glyphs/u0061_0.png")
+    tinted = client.get("/api/libraries/demo/glyphs/u0061_0.png?ink=a3262a")
+    assert tinted.status_code == 200 and tinted.headers["content-type"] == "image/png"
+    rgba = cv2.imdecode(np.frombuffer(tinted.content, np.uint8), cv2.IMREAD_UNCHANGED)
+    mask = cv2.imdecode(np.frombuffer(raw.content, np.uint8), cv2.IMREAD_GRAYSCALE)
+    assert rgba.shape == (*mask.shape, 4)
+    assert np.array_equal(rgba[..., 3], mask)                               # alpha is the glyph itself
+    ink = rgba[mask > 200][0]
+    assert tuple(int(c) for c in ink[:3]) == (0x2a, 0x26, 0xa3)              # BGR of #a3262a
+    assert client.get("/api/libraries/demo/glyphs/u0061_0.png?ink=red").status_code == 422
 
 
 def test_bad_variant_ids(client):

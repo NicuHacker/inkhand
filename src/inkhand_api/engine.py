@@ -88,6 +88,19 @@ def build(photo: np.ndarray, layout: dict, workdir: Path, report) -> dict:
             "missing": lib["missing"]}
 
 
+def tinted_glyph(path: Path, ink: str) -> bytes:
+    """A glyph PNG as ink on a transparent background (RGBA), for showing it in a browser.
+
+    Stored glyphs are 8-bit alpha masks (255 = ink); shown as-is they would look like white ink on black.
+    """
+    alpha = cv2.imread(str(path), cv2.IMREAD_GRAYSCALE)
+    if alpha is None:
+        raise FileNotFoundError(path.name)
+    r, g, b = hex_to_rgb(ink)
+    bgra = np.dstack([np.full_like(alpha, b), np.full_like(alpha, g), np.full_like(alpha, r), alpha])
+    return encode([bgra], "png", dpi=72, rgb=False)
+
+
 # -- rendering ---------------------------------------------------------------------------------
 def page_style(style) -> PageStyle:
     return PageStyle(dpi=style.dpi, page_mm=PAGE_MM[style.page], line_mm=style.line_mm, size=style.size,

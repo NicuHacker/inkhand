@@ -55,3 +55,23 @@ export interface Library {
   source_line_spacing: number | null;
   expires_at: number | null;
 }
+
+/** One stored variant of a character, as GET /api/libraries/{id}/glyphs lists it. */
+export interface Variant {
+  id: string;
+  /** API path of the glyph PNG (an alpha mask; add ?ink=rrggbb for coloured ink on transparent). */
+  url: string;
+  /** px from the top of the PNG to the baseline. */
+  baseline: number;
+  /** Line spacing of the source sheet, px: all glyph metrics are relative to it. */
+  sp: number;
+  width: number;
+  height: number;
+  enabled: boolean;
+}
+
+export interface GlyphChar {
+  char: string;
+  codepoint: string;
+  variants: Variant[];
+}

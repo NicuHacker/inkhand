@@ -1,5 +1,5 @@
 import { vi } from "vitest";
-import type { ApiConfig, Library, RenderRequest } from "../api/types";
+import type { ApiConfig, GlyphChar, Library, RenderRequest } from "../api/types";
 
 export const CONFIG: ApiConfig = {
   version: "0.1.0", demo_library: "demo", demo_editable: true, max_upload_mb: 15, max_text_chars: 2000,
@@ -10,6 +10,22 @@ export const LIBRARY: Library = {
   id: "demo", status: "ready", error: null, is_demo: true, char_count: 90, glyph_count: 275, enabled_count: 275,
   missing: [], source_line_spacing: 74, expires_at: null,
 };
+
+function variants(char: string, n: number): GlyphChar {
+  const code = char.codePointAt(0)!.toString(16).padStart(4, "0");
+  return {
+    char,
+    codepoint: `U+${code.toUpperCase()}`,
+    variants: Array.from({ length: n }, (_, i) => ({
+      id: `u${code}_${i}`, url: `/api/libraries/demo/glyphs/u${code}_${i}.png`,
+      baseline: 40, sp: 74, width: 30 + i, height: 42, enabled: true,
+    })),
+  };
+}
+
+/** A small library: letters (with Romanian ones), a digit and punctuation. */
+export const GLYPHS: GlyphChar[] = [variants("a", 3), variants("ă", 3), variants("B", 2), variants("1", 3),
+  variants("!", 3), variants(",", 2)];
 
 export interface RenderReply {
   pageCount?: number;
@@ -27,8 +43,13 @@ export function fakeApi(opts: {
   config?: Partial<ApiConfig> | null;
   library?: Partial<Library> | null;
   renderReply?: (req: RenderRequest) => RenderReply;
+  glyphs?: GlyphChar[];
+  /** Decide a PATCH's answer: return a status >= 400 to refuse it. */
+  patchReply?: (variantId: string, enabled: boolean) => { status?: number; detail?: string };
 } = {}) {
   const renders: RenderRequest[] = [];
+  const patches: { id: string; enabled: boolean }[] = [];
+  const glyphs: GlyphChar[] = structuredClone(opts.glyphs ?? GLYPHS);
   const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input);
     const json = (body: unknown, status = 200) =>
@@ -37,6 +58,19 @@ export function fakeApi(opts: {
     if (url.endsWith("/api/config")) {
       return opts.config === null ? json({ detail: "boom" }, 500) : json({ ...CONFIG, ...opts.config });
     }
+    const patch = url.match(/\/api\/libraries\/[^/]+\/glyphs\/([^/?]+)$/);
+    if (patch && init?.method === "PATCH") {
+      const id = decodeURIComponent(patch[1]!);
+      const { enabled } = JSON.parse(String(init.body)) as { enabled: boolean };
+      patches.push({ id, enabled });
+      const r = opts.patchReply?.(id, enabled) ?? {};
+      if (r.status && r.status >= 400) return json({ detail: r.detail ?? "error" }, r.status);
+      const v = glyphs.flatMap((c) => c.variants).find((x) => x.id === id);
+      if (!v) return json({ detail: `Unknown glyph variant: ${id}` }, 404);
+      v.enabled = enabled;
+      return json(v);
+    }
+    if (/\/api\/libraries\/[^/]+\/glyphs$/.test(url)) return json(glyphs);
     if (url.includes("/api/libraries/")) {
       return opts.library === null ? json({ detail: "Not found (unknown or expired id)." }, 404)
         : json({ ...LIBRARY, ...opts.library });
@@ -61,7 +95,7 @@ export function fakeApi(opts: {
     return json({ detail: "no such route" }, 404);
   });
   vi.stubGlobal("fetch", fetchMock);
-  return { fetchMock, renders };
+  return { fetchMock, renders, patches };
 }
 
 /** Make every fetch fail the way it does when the API isn't running. */

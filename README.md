@@ -69,7 +69,8 @@ corners of any frames to paste a picture into, and the corners of the page for f
 ### Web app
 
 Type, and watch it appear in your handwriting, with ink, paper, size and spacing controls and
-PNG / JPG / PDF export. Start the API (below), then:
+PNG / JPG / PDF export. A Library page shows every glyph variant and lets you switch off the ones that
+came out badly. Start the API (below), then:
 
 ```bash
 cd web && npm install && npm run dev        # http://localhost:5173
@@ -94,7 +95,7 @@ curl -X POST http://127.0.0.1:8000/api/render -H "Content-Type: application/json
 |---|---|
 | `POST /api/render` | text + style → PNG/JPEG page or multi-page PDF (`X-Page-Count`, `X-Missing-Chars` headers) |
 | `POST /api/samples`, `POST /api/libraries`, `GET /api/jobs/{id}` | upload an alphabet sheet, build a library in the background, follow its progress |
-| `GET /api/libraries/{id}/glyphs`, `PATCH …/glyphs/{variant}` | every variant of every character; switch variants on or off |
+| `GET /api/libraries/{id}/glyphs`, `PATCH …/glyphs/{variant}` | every variant of every character; switch variants on or off (`…/{variant}.png?ink=rrggbb` for a coloured glyph) |
 | `POST /api/worksheets`, `…/pictures`, `…/fill` | upload a worksheet page (lines are detected), add pictures, write on chosen lines |
 
 Uploads are stored without their metadata under random ids, with no listing endpoint, and are

@@ -1,9 +1,11 @@
-import { useState } from "react";
+import { useState, type MouseEvent, type ReactNode } from "react";
 import { ApiError } from "./api/client";
 import type { Library } from "./api/types";
 import { StatusScreen } from "./components/StatusScreen";
 import { Editor } from "./Editor";
 import { useLibrary } from "./hooks/useLibrary";
+import { hrefOf, useRoute, type Route } from "./hooks/useRoute";
+import { LibraryPage } from "./LibraryPage";
 
 function LibraryBadge({ library }: { library: Library }) {
   return (
@@ -14,10 +16,33 @@ function LibraryBadge({ library }: { library: Library }) {
   );
 }
 
+function NavLink({ to, current, onNavigate, children }: {
+  to: Route;
+  current: Route;
+  onNavigate: (route: Route) => void;
+  children: ReactNode;
+}) {
+  const active = to === current;
+  const onClick = (e: MouseEvent<HTMLAnchorElement>) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;   // new tab etc.
+    e.preventDefault();
+    onNavigate(to);
+  };
+  return (
+    <a href={hrefOf(to)} onClick={onClick} aria-current={active ? "page" : undefined}
+       className={`rounded-md px-3 py-1 text-sm transition ${active
+         ? "bg-panel text-fg shadow-sm" : "text-muted hover:text-fg"}`}>
+      {children}
+    </a>
+  );
+}
+
 export default function App() {
   // ?library=<id> writes with a library built through the API; otherwise the API's demo library.
   const [requested] = useState(() => new URLSearchParams(window.location.search).get("library"));
-  const { state, retry } = useLibrary(requested);
+  const { state, retry, reload } = useLibrary(requested);
+  const [route, navigate] = useRoute();
+  const ready = state.status === "ready" && state.library.status === "ready";
 
   return (
     <div className="mx-auto flex min-h-dvh max-w-7xl flex-col px-4 py-5 sm:px-6 lg:px-8">
@@ -26,13 +51,23 @@ export default function App() {
           <h1 className="font-serif text-3xl leading-none text-accent">inkhand</h1>
           <p className="mt-1.5 text-sm text-muted">Your own handwriting, from a few phone photos.</p>
         </div>
-        {state.status === "ready" && <LibraryBadge library={state.library} />}
+        <div className="flex flex-wrap items-center gap-3">
+          {ready && (
+            <nav aria-label="Main" className="flex gap-0.5 rounded-lg border border-line bg-desk/60 p-0.5">
+              <NavLink to="write" current={route} onNavigate={navigate}>Write</NavLink>
+              <NavLink to="library" current={route} onNavigate={navigate}>Library</NavLink>
+            </nav>
+          )}
+          {state.status === "ready" && <LibraryBadge library={state.library} />}
+        </div>
       </header>
 
       <main className="flex-1">
         {state.status === "ready" ? (
           state.library.status === "ready" ? (
-            <Editor library={state.library} config={state.config} />
+            route === "library"
+              ? <LibraryPage library={state.library} config={state.config} onChanged={reload} />
+              : <Editor library={state.library} config={state.config} />
           ) : (
             <StatusScreen onRetry={retry} state={{
               status: "error", config: state.config,

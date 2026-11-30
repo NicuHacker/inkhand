@@ -1,7 +1,8 @@
 # inkhand web
 
-The browser front end for inkhand: type on the left, watch it appear in your handwriting on the right,
-then export PNG, JPG or PDF. React + Vite + TypeScript + Tailwind. It holds no handwriting logic of its
+The browser front end for inkhand. **Write** (`/`): type on the left, watch it appear in your handwriting
+on the right, then export PNG, JPG or PDF. **Library** (`/library`): every character with all of its
+variants on a shared baseline, in your ink colour; switch off variants that came out badly. React + Vite + TypeScript + Tailwind. It holds no handwriting logic of its
 own; every page comes from the inkhand API (`src/inkhand_api`).
 
 ## Run it
@@ -35,7 +36,8 @@ To write with a library built through the API instead of the demo, open
 | `npm run build` | typecheck, then a production build into `dist/` |
 
 For a production build, set `VITE_API_BASE` to the deployed API's origin (and add the site's origin to
-the API's `INKHAND_CORS_ORIGINS`).
+the API's `INKHAND_CORS_ORIGINS`). The host must serve `index.html` for `/library` as well (an SPA
+fallback); Vite's dev and preview servers already do.
 
 ## How it fits together
 
@@ -44,10 +46,13 @@ src/
   api/client.ts         fetch wrapper: typed calls, ApiError, X-Page-* / X-Missing-Chars headers
   api/types.ts          mirrors the API's pydantic models
   hooks/useRender.ts    the live preview: debounced, abortable, no flicker (see below)
-  hooks/useLibrary.ts   config + which library to write with
+  hooks/useLibrary.ts   config + which library to write with (reload() refreshes the counts quietly)
+  hooks/useGlyphs.ts    a library's characters + optimistic variant switches (rolled back if refused)
+  hooks/useRoute.ts     Write / Library pages with the History API; ?library= travels along
   hooks/useStoredState  text and style remembered in localStorage (never sent anywhere else)
   components/           TextPanel, StyleControls, Preview, ExportPanel, StatusScreen, ui primitives
-  Editor.tsx            the page: one grid, reading order on phones, two columns on wide screens
+  Editor.tsx            Write: one grid, reading order on phones, two columns on wide screens
+  LibraryPage.tsx       Library: coverage, filters, search, a card per character (GlyphCard)
   test/fakeApi.ts       a stand-in for the API behind fetch, used by every test
 ```
 

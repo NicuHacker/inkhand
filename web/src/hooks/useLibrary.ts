@@ -38,5 +38,8 @@ export function useLibrary(requestedId: string | null) {
     setAttempt((n) => n + 1);
   }, []);
 
-  return { state, retry };
+  /** Fetch again without going back to "loading" (e.g. after switching variants, to update the counts). */
+  const reload = useCallback(() => setAttempt((n) => n + 1), []);
+
+  return { state, retry, reload };
 }
