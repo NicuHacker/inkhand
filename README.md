@@ -60,7 +60,8 @@ inkhand lines data/worksheets/page_99.jpg        # draws and numbers the detecte
 inkhand fill  examples/genealogy-lab/job.json    # writes, pastes images, flattens, exports A4 JPG + PDF
 ```
 
-A job file lists, for each page, which detected lines to write on and what to write there, the
+The web app's Worksheet page does all of this by clicking (see [Web app](#web-app)). On the command line,
+a job file lists, for each page, which detected lines to write on and what to write there, the
 corners of any frames to paste a picture into, and the corners of the page for flattening. See
 [`examples/genealogy-lab/job.example.json`](examples/genealogy-lab/job.example.json).
 
@@ -70,7 +71,9 @@ corners of any frames to paste a picture into, and the corners of the page for f
 
 Type, and watch it appear in your handwriting, with ink, paper, size and spacing controls and
 PNG / JPG / PDF export. A Library page shows every glyph variant and lets you switch off the ones that
-came out badly. Start the API (below), then:
+came out badly. A Worksheet page does worksheet mode in the browser: upload a page photo, click the
+printed lines and type, set the page corners, glue pictures into frames, and download a photo, a scan
+or an A4 page. No job file needed. Start the API (below), then:
 
 ```bash
 cd web && npm install && npm run dev        # http://localhost:5173

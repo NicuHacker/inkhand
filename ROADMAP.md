@@ -13,13 +13,14 @@ on Vercel (frontend) and a small container host (backend), or fully client-side 
 
 - [x] API: render, samples, libraries + build jobs, glyph listing and toggles, worksheets (#1)
 - [ ] Upload samples, run extraction, show progress (API done; no upload screen yet)
-- [x] Glyph library grid: every variant on its baseline, toggle a variant on/off
+- [x] Glyph library grid: every variant on its baseline, toggle a variant on/off (#3)
 - [ ] Glyph library: re-crop a variant by dragging
 - [ ] Character coverage panel: ~~missing characters~~ (done), confidence per character, "add more samples" hints
 - [x] Editor: type text → live preview (debounced), paper presets, ink colour, size, line spacing, seed (#2)
 - [x] Export PNG / JPG / PDF (#2)
-- [ ] Worksheet mode in the browser: upload a page photo, click to pick lines and frame corners
-      (replaces hand-written job JSON)
+- [x] Worksheet mode in the browser: upload a page photo, click to pick lines and frame corners
+      (replaces hand-written job JSON); draw lines the detector missed
+- [ ] Worksheet mode: more than one page per job, and automatic page-corner detection
 - [ ] Before/after slider for the README and landing page
 
 API sketch:

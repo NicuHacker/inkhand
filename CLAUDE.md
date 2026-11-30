@@ -49,8 +49,13 @@ call it and never the engine directly. `store.py` owns everything on disk under 
 - **React Hooks lint rules are on** (incl. `set-state-in-effect`, `refs`, `purity`): set state only in async
   callbacks inside effects, derive everything else during render.
 - **No third-party requests** from the page: no web fonts, icon CDNs or analytics.
-- **Two pages, no router library:** `useRoute` (History API) switches Write `/` and Library `/library`; keep
-  `?library=<id>` in links (`hrefOf`). Glyphs are shown with `?ink=` (RGBA from the API), never as raw masks.
+- **Three pages, no router library:** `useRoute` (History API) switches Write `/`, Library `/library` and
+  Worksheet `/worksheet`; keep `?library=<id>` in links (`hrefOf`). Glyphs are shown with `?ink=` (RGBA from the
+  API), never as raw masks.
+- **Worksheet mode:** all state and geometry live in `web/src/lib/worksheet.ts` (a reducer plus pure functions, unit
+  tested); components only draw and dispatch. Every coordinate is in the photo's own pixels, the API's space; the
+  overlay is an SVG with that viewBox. A section sends detected line indices and drawn lines together; the API
+  merges them top to bottom.
 - Tests fake the API behind `fetch` (`web/src/test/fakeApi.ts`), so they need no server. After UI changes, also run
   the app against the real API and look at it, in light and dark mode and at phone width.
 
