@@ -1,10 +1,11 @@
-import { useState, type MouseEvent, type ReactNode } from "react";
+import { useEffect, useState, type MouseEvent, type ReactNode } from "react";
 import { ApiError } from "./api/client";
 import type { Library } from "./api/types";
 import { StatusScreen } from "./components/StatusScreen";
 import { Editor } from "./Editor";
 import { useLibrary } from "./hooks/useLibrary";
 import { hrefOf, useRoute, type Route } from "./hooks/useRoute";
+import { Landing } from "./Landing";
 import { LibraryPage } from "./LibraryPage";
 import { WorksheetPage } from "./WorksheetPage";
 
@@ -43,29 +44,38 @@ export default function App() {
   const [requested] = useState(() => new URLSearchParams(window.location.search).get("library"));
   const { state, retry, reload } = useLibrary(requested);
   const [route, navigate] = useRoute();
-  const ready = state.status === "ready" && state.library.status === "ready";
+
+  useEffect(() => {
+    document.title = { home: "inkhand · your handwriting, from a few photos", write: "Write · inkhand",
+                       library: "Library · inkhand", worksheet: "Worksheet · inkhand" }[route];
+  }, [route]);
 
   return (
     <div className="mx-auto flex min-h-dvh max-w-7xl flex-col px-4 py-5 sm:px-6 lg:px-8">
       <header className="mb-6 flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="font-serif text-3xl leading-none text-accent">inkhand</h1>
+          <h1 className="font-serif text-3xl leading-none">
+            <a href={hrefOf("home")} className="text-accent" aria-current={route === "home" ? "page" : undefined}
+               onClick={(e) => {
+                 if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+                 e.preventDefault();
+                 navigate("home");
+               }}>inkhand</a>
+          </h1>
           <p className="mt-1.5 text-sm text-muted">Your own handwriting, from a few phone photos.</p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
-          {ready && (
-            <nav aria-label="Main" className="flex gap-0.5 rounded-lg border border-line bg-desk/60 p-0.5">
-              <NavLink to="write" current={route} onNavigate={navigate}>Write</NavLink>
-              <NavLink to="library" current={route} onNavigate={navigate}>Library</NavLink>
-              <NavLink to="worksheet" current={route} onNavigate={navigate}>Worksheet</NavLink>
-            </nav>
-          )}
-          {state.status === "ready" && <LibraryBadge library={state.library} />}
+          <nav aria-label="Main" className="flex gap-0.5 rounded-lg border border-line bg-desk/60 p-0.5">
+            <NavLink to="write" current={route} onNavigate={navigate}>Write</NavLink>
+            <NavLink to="library" current={route} onNavigate={navigate}>Library</NavLink>
+            <NavLink to="worksheet" current={route} onNavigate={navigate}>Worksheet</NavLink>
+          </nav>
+          {state.status === "ready" && route !== "home" && <LibraryBadge library={state.library} />}
         </div>
       </header>
 
       <main className="flex-1">
-        {state.status === "ready" ? (
+        {route === "home" ? <Landing onNavigate={navigate} /> : state.status === "ready" ? (
           state.library.status === "ready" ? (
             route === "library" ? <LibraryPage library={state.library} config={state.config} onChanged={reload} />
               : route === "worksheet" ? <WorksheetPage library={state.library} config={state.config} />

@@ -111,6 +111,7 @@ describe("Moving between pages", () => {
   it("goes from Write to Library and back with the browser's back button", async () => {
     const user = userEvent.setup();
     fakeApi();
+    window.history.pushState(null, "", "/write");
     render(<App />);
     await screen.findByRole("textbox", { name: /Text to write by hand/ });
     expect(screen.getByRole("link", { name: "Write" })).toHaveAttribute("aria-current", "page");
@@ -124,7 +125,7 @@ describe("Moving between pages", () => {
   });
 
   it("keeps ?library=<id> in the links", async () => {
-    window.history.pushState(null, "", "/?library=" + "a".repeat(32));
+    window.history.pushState(null, "", "/write?library=" + "a".repeat(32));
     fakeApi();
     render(<App />);
     await screen.findByRole("textbox", { name: /Text to write by hand/ });

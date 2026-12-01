@@ -1,13 +1,15 @@
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
 import * as download from "./lib/download";
 import { fakeApi, unreachableApi } from "./test/fakeApi";
 
 const lastRender = (renders: { text: string }[]) => renders.at(-1);
 
-describe("App", () => {
+describe("Write page", () => {
+  beforeEach(() => window.history.pushState(null, "", "/write"));   // the editor's page; "/" is the landing page
+
   it("loads the demo library and shows a live preview of the sample text", async () => {
     const { renders } = fakeApi();
     render(<App />);

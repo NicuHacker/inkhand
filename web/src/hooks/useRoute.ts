@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
 
-export type Route = "write" | "library" | "worksheet";
+export type Route = "home" | "write" | "library" | "worksheet";
 
-const PATHS: Record<Route, string> = { write: "/", library: "/library", worksheet: "/worksheet" };
+const PATHS: Record<Route, string> = { home: "/", write: "/write", library: "/library", worksheet: "/worksheet" };
 
 export function routeOf(pathname: string): Route {
   const path = pathname.replace(/\/+$/, "");
-  return path === "/library" ? "library" : path === "/worksheet" ? "worksheet" : "write";
+  return path === "/write" ? "write" : path === "/library" ? "library" : path === "/worksheet" ? "worksheet" : "home";
 }
 
 /** Path for a route, keeping the query string (so ?library=<id> follows you between pages). */
@@ -15,8 +15,8 @@ export function hrefOf(route: Route): string {
 }
 
 /**
- * Three pages don't need a router library: the History API plus `popstate` for back/forward.
- * (Deployed hosts must serve index.html for /library and /worksheet too; Vite's dev server already does.)
+ * Four pages don't need a router library: the History API plus `popstate` for back/forward.
+ * (Deployed hosts must serve index.html for every path; Vite's dev server already does.)
  */
 export function useRoute() {
   const [route, setRoute] = useState<Route>(() => routeOf(window.location.pathname));
