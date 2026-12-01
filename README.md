@@ -74,7 +74,16 @@ it, **Write**: type, and watch it appear in your handwriting, with ink, paper, s
 PNG / JPG / PDF export. A Library page shows every glyph variant and lets you switch off the ones that
 came out badly. A Worksheet page does worksheet mode in the browser: upload a page photo, click the
 printed lines and type, set the page corners, glue pictures into frames, and download a photo, a scan
-or an A4 page. No job file needed. Start the API (below), then:
+or an A4 page. No job file needed.
+
+![The front page: the headline, the way into the app, and the slider comparing real and generated handwriting](docs/images/web_landing.jpg)
+
+<p>
+  <img src="docs/images/web_editor.jpg" width="49%" alt="The editor: text on the left, the live preview of the page in the writer's handwriting on the right">
+  <img src="docs/images/web_library.jpg" width="49%" alt="The library page: every character with all of its glyph variants">
+</p>
+
+Start the API (below), then:
 
 ```bash
 cd web && npm install && npm run dev        # http://localhost:5173 (the app itself is at /write)

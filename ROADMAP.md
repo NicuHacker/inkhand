@@ -22,7 +22,7 @@ on Vercel (frontend) and a small container host (backend), or fully client-side 
       (replaces hand-written job JSON); draw lines the detector missed (#4)
 - [ ] Worksheet mode: more than one page per job, and automatic page-corner detection
 - [x] Landing page with a before/after slider (real vs. generated), Vercel/Netlify config for the front end
-- [ ] README screenshots of the web app (pending OK: they are new public images of the handwriting)
+- [x] README screenshots of the web app (front page, editor, library)
 - [ ] Deploy: API container on Fly.io, front end on Vercel; rate limiting before going public
 
 API sketch:
