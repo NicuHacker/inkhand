@@ -14,7 +14,7 @@ pip install -e ".[dev,api]"
 pytest -q                                   # synthetic glyph set, no personal data needed
 ruff check src tests
 inkhand-api --demo-lib data/lib --demo-editable --reload   # API on :8000, docs at /docs (or python -m inkhand_api.main ...)
-npm --prefix web run dev                    # web app on :5173, proxies /api to :8000
+npm --prefix web run dev                    # web app on :5173 (app at /write), proxies /api to :8000
 npm --prefix web test; npm --prefix web run lint; npm --prefix web run typecheck
 
 inkhand extract data/samples/alphabet_sheet.jpg layouts/nicu_alphabet_sheet.json   # -> data/raw
@@ -49,9 +49,12 @@ call it and never the engine directly. `store.py` owns everything on disk under 
 - **React Hooks lint rules are on** (incl. `set-state-in-effect`, `refs`, `purity`): set state only in async
   callbacks inside effects, derive everything else during render.
 - **No third-party requests** from the page: no web fonts, icon CDNs or analytics.
-- **Three pages, no router library:** `useRoute` (History API) switches Write `/`, Library `/library` and
-  Worksheet `/worksheet`; keep `?library=<id>` in links (`hrefOf`). Glyphs are shown with `?ink=` (RGBA from the
-  API), never as raw masks.
+- **Four pages, no router library:** `useRoute` (History API) switches Home `/`, Write `/write`, Library `/library`
+  and Worksheet `/worksheet`; keep `?library=<id>` in links (`hrefOf`). Home must render without the API. Glyphs
+  are shown with `?ink=` (RGBA from the API), never as raw masks.
+- **The landing page uses `docs/images` directly** (imported from `../docs/images`; the slider shows panels of
+  `real_vs_generated.jpg` with CSS, no cropped copies). `vite.config.ts` opens only that folder to the dev server:
+  never widen `server.fs.allow` to the repository root, which would expose `data/`.
 - **Worksheet mode:** all state and geometry live in `web/src/lib/worksheet.ts` (a reducer plus pure functions, unit
   tested); components only draw and dispatch. Every coordinate is in the photo's own pixels, the API's space; the
   overlay is an SVG with that viewBox. A section sends detected line indices and drawn lines together; the API

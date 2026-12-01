@@ -19,9 +19,11 @@ on Vercel (frontend) and a small container host (backend), or fully client-side 
 - [x] Editor: type text → live preview (debounced), paper presets, ink colour, size, line spacing, seed (#2)
 - [x] Export PNG / JPG / PDF (#2)
 - [x] Worksheet mode in the browser: upload a page photo, click to pick lines and frame corners
-      (replaces hand-written job JSON); draw lines the detector missed
+      (replaces hand-written job JSON); draw lines the detector missed (#4)
 - [ ] Worksheet mode: more than one page per job, and automatic page-corner detection
-- [ ] Before/after slider for the README and landing page
+- [x] Landing page with a before/after slider (real vs. generated), Vercel/Netlify config for the front end
+- [x] README screenshots of the web app (front page, editor, library)
+- [ ] Deploy: API container on Fly.io, front end on Vercel; rate limiting before going public
 
 API sketch:
 ```

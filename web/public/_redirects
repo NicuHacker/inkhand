@@ -1,0 +1,2 @@
+# Netlify: serve the app for every path (/write, /library, /worksheet); real files still win.
+/*    /index.html    200
