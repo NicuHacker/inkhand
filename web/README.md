@@ -1,6 +1,7 @@
 # inkhand web
 
-The browser front end for inkhand. **Write** (`/`): type on the left, watch it appear in your handwriting
+The browser front end for inkhand. **Home** (`/`): what inkhand is, with a slider comparing real handwriting
+with inkhand's, how it works and what you can do; it needs no API to show. **Write** (`/write`): type on the left, watch it appear in your handwriting
 on the right, then export PNG, JPG or PDF. **Library** (`/library`): every character with all of its
 variants on a shared baseline, in your ink colour; switch off variants that came out badly.
 **Worksheet** (`/worksheet`): upload a photo of a worksheet page, click the printed lines the API found
@@ -39,8 +40,16 @@ To write with a library built through the API instead of the demo, open
 | `npm run build` | typecheck, then a production build into `dist/` |
 
 For a production build, set `VITE_API_BASE` to the deployed API's origin (and add the site's origin to
-the API's `INKHAND_CORS_ORIGINS`). The host must serve `index.html` for `/library` and `/worksheet` as
-well (an SPA fallback); Vite's dev and preview servers already do.
+the API's `INKHAND_CORS_ORIGINS`). The host must serve `index.html` for every path (an SPA fallback):
+
+- **Vercel:** import the repository with `web` as the root directory; [`vercel.json`](vercel.json) sets the
+  build and the fallback. Add `VITE_API_BASE` under Environment Variables.
+- **Netlify:** base directory `web`, build `npm run build`, publish `dist`; [`public/_redirects`](public/_redirects)
+  is the fallback.
+
+The landing page imports the repository's public images from `../docs/images` (the only handwriting meant
+to be public), so the build needs the whole repository, not just `web/`. The dev server is allowed to read
+that one folder and nothing else outside `web/`; `data/` stays unreachable.
 
 ## How it fits together
 
@@ -51,9 +60,10 @@ src/
   hooks/useRender.ts    the live preview: debounced, abortable, no flicker (see below)
   hooks/useLibrary.ts   config + which library to write with (reload() refreshes the counts quietly)
   hooks/useGlyphs.ts    a library's characters + optimistic variant switches (rolled back if refused)
-  hooks/useRoute.ts     Write / Library pages with the History API; ?library= travels along
+  hooks/useRoute.ts     Home / Write / Library / Worksheet with the History API; ?library= travels along
   hooks/useStoredState  text and style remembered in localStorage (never sent anywhere else)
   components/           TextPanel, StyleControls, Preview, ExportPanel, StatusScreen, ui primitives
+  Landing.tsx           Home: hero, before/after slider (components/BeforeAfter.tsx), how it works
   Editor.tsx            Write: one grid, reading order on phones, two columns on wide screens
   LibraryPage.tsx       Library: coverage, filters, search, a card per character (GlyphCard)
   WorksheetPage.tsx     Worksheet: upload, or reopen the page this browser was working on
