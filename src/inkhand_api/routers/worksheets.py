@@ -17,6 +17,11 @@ router = APIRouter(prefix="/api", tags=["worksheets"])
 X0_PAD, X1_PAD = 4, 6            # same defaults the job-file format uses for detected lines
 
 
+def _mid_y(line: dict) -> float:
+    k, x = line["k"], (line["x0"] + line["x1"]) / 2
+    return k[0] * x + k[1]
+
+
 def _worksheet_out(ctx: Ctx, wid: str) -> WorksheetOut:
     d = ctx.store.path("worksheets", wid)
     meta = ctx.store.meta("worksheets", wid)
@@ -68,15 +73,14 @@ def fill_worksheet(ctx: Ctx, worksheet_id: str, body: FillIn) -> Response:
 
     sections = []
     for n, sec in enumerate(body.sections):
-        if sec.lines is not None:
-            bad = [i for i in sec.lines if not 0 <= i < len(detected)]
-            if bad:
-                raise HTTPException(422, f"Section {n}: line(s) {bad} do not exist; "
-                                         f"this page has {len(detected)} detected lines.")
-            chosen = sorted((detected[i] for i in set(sec.lines)), key=lambda ln: (ln["y0"] + ln["y1"]) / 2)
-            line_list = [{"x0": ln["x0"] + X0_PAD, "x1": ln["x1"] - X1_PAD, "k": ln["k"]} for ln in chosen]
-        else:
-            line_list = [ln.model_dump() for ln in sec.line_list]
+        bad = [i for i in sec.lines or [] if not 0 <= i < len(detected)]
+        if bad:
+            raise HTTPException(422, f"Section {n}: line(s) {bad} do not exist; "
+                                     f"this page has {len(detected)} detected lines.")
+        line_list = [{"x0": detected[i]["x0"] + X0_PAD, "x1": detected[i]["x1"] - X1_PAD, "k": detected[i]["k"]}
+                     for i in sorted(set(sec.lines or []))]
+        line_list += [ln.model_dump() for ln in sec.line_list or []]
+        line_list.sort(key=_mid_y)                      # written top to bottom, however they were picked
         sections.append({"line_list": line_list, "text": sec.text, "indent": sec.indent, "hang": sec.hang,
                          "spacing_scale": sec.spacing_scale})
 

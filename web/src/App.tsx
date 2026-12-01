@@ -6,6 +6,7 @@ import { Editor } from "./Editor";
 import { useLibrary } from "./hooks/useLibrary";
 import { hrefOf, useRoute, type Route } from "./hooks/useRoute";
 import { LibraryPage } from "./LibraryPage";
+import { WorksheetPage } from "./WorksheetPage";
 
 function LibraryBadge({ library }: { library: Library }) {
   return (
@@ -56,6 +57,7 @@ export default function App() {
             <nav aria-label="Main" className="flex gap-0.5 rounded-lg border border-line bg-desk/60 p-0.5">
               <NavLink to="write" current={route} onNavigate={navigate}>Write</NavLink>
               <NavLink to="library" current={route} onNavigate={navigate}>Library</NavLink>
+              <NavLink to="worksheet" current={route} onNavigate={navigate}>Worksheet</NavLink>
             </nav>
           )}
           {state.status === "ready" && <LibraryBadge library={state.library} />}
@@ -65,9 +67,9 @@ export default function App() {
       <main className="flex-1">
         {state.status === "ready" ? (
           state.library.status === "ready" ? (
-            route === "library"
-              ? <LibraryPage library={state.library} config={state.config} onChanged={reload} />
-              : <Editor library={state.library} config={state.config} />
+            route === "library" ? <LibraryPage library={state.library} config={state.config} onChanged={reload} />
+              : route === "worksheet" ? <WorksheetPage library={state.library} config={state.config} />
+                : <Editor library={state.library} config={state.config} />
           ) : (
             <StatusScreen onRetry={retry} state={{
               status: "error", config: state.config,

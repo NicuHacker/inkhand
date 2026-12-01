@@ -43,6 +43,17 @@ def test_explicit_lines_and_indices_in_any_order(client):
     assert fill(client, wid, sections=[{"line_list": line_list, "text": ["o linie"]}]).status_code == 200
 
 
+def test_detected_and_drawn_lines_mix_and_are_written_top_to_bottom(client):
+    wid = new_worksheet(client)["worksheet_id"]
+    drawn_above = {"x0": 70, "x1": 830, "k": [0.0, 80.0]}                   # above every detected line
+    one = fill(client, wid, sections=[{"lines": [2], "line_list": [drawn_above], "text": ["sus", "jos"]}],
+               seed=3)
+    assert one.status_code == 200 and "2 lines" in one.headers["x-fill-log"]
+    same = fill(client, wid, sections=[{"line_list": [drawn_above], "lines": [2], "text": ["sus", "jos"]}],
+                seed=3)
+    assert same.content == one.content                                      # order given doesn't matter
+
+
 def test_frames_scan_and_a4(client):
     wid = new_worksheet(client)["worksheet_id"]
     pic = upload(client, f"/api/worksheets/{wid}/pictures", png_bytes(np.zeros((100, 160, 3), np.uint8)))
@@ -60,8 +71,8 @@ def test_fill_errors_are_explained(client):
     r = fill(client, wid, sections=[{"lines": [0, 7], "text": ["x"]}])
     assert r.status_code == 422 and "3 detected lines" in r.json()["detail"]
     assert fill(client, wid, output="a4").status_code == 422                       # needs page_quad
-    assert fill(client, wid, sections=[{"lines": [0], "line_list": [{"x0": 0, "x1": 9, "k": [0, 1]}],
-                                        "text": ["x"]}]).status_code == 422
+    assert fill(client, wid, sections=[{"lines": [], "text": ["x"]}]).status_code == 422          # no lines at all
+    assert fill(client, wid, sections=[{"text": ["x"]}]).status_code == 422
     r = fill(client, wid, sections=[{"lines": [0], "text": ["cuvânt " * 400]}])
     assert r.status_code == 422 and "does not fit" in r.json()["detail"]
     bad_frame = {"picture_id": "../photo", "quad": QUAD}

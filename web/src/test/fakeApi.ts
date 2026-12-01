@@ -1,5 +1,5 @@
 import { vi } from "vitest";
-import type { ApiConfig, GlyphChar, Library, RenderRequest } from "../api/types";
+import type { ApiConfig, FillRequest, GlyphChar, Library, RenderRequest, Worksheet } from "../api/types";
 
 export const CONFIG: ApiConfig = {
   version: "0.1.0", demo_library: "demo", demo_editable: true, max_upload_mb: 15, max_text_chars: 2000,
@@ -27,6 +27,12 @@ function variants(char: string, n: number): GlyphChar {
 export const GLYPHS: GlyphChar[] = [variants("a", 3), variants("ă", 3), variants("B", 2), variants("1", 3),
   variants("!", 3), variants(",", 2)];
 
+/** A 900 x 600 worksheet photo with three printed lines, like the API's own test image. */
+export const WORKSHEET: Worksheet = {
+  worksheet_id: "e".repeat(32), width: 900, height: 600, expires_at: 1_900_000_000,
+  lines: [150, 230, 310].map((y, index) => ({ index, x0: 60, x1: 840, y0: y, y1: y + 3, k: [3 / 780, y - (3 / 780) * 60] })),
+};
+
 export interface RenderReply {
   pageCount?: number;
   pageIndex?: number;
@@ -46,9 +52,16 @@ export function fakeApi(opts: {
   glyphs?: GlyphChar[];
   /** Decide a PATCH's answer: return a status >= 400 to refuse it. */
   patchReply?: (variantId: string, enabled: boolean) => { status?: number; detail?: string };
+  /** null: the API has no such worksheet (expired or deleted). */
+  worksheet?: Worksheet | null;
+  fillReply?: (req: FillRequest) => { status?: number; detail?: string; log?: string };
 } = {}) {
   const renders: RenderRequest[] = [];
   const patches: { id: string; enabled: boolean }[] = [];
+  const fills: FillRequest[] = [];
+  const worksheetCalls: { method: string; path: string }[] = [];
+  let worksheet: Worksheet | null = opts.worksheet === undefined ? WORKSHEET : opts.worksheet;
+  let pictures = 0;
   const glyphs: GlyphChar[] = structuredClone(opts.glyphs ?? GLYPHS);
   const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input);
@@ -57,6 +70,32 @@ export function fakeApi(opts: {
 
     if (url.endsWith("/api/config")) {
       return opts.config === null ? json({ detail: "boom" }, 500) : json({ ...CONFIG, ...opts.config });
+    }
+    const wsMatch = url.match(/\/api\/worksheets(?:\/([0-9a-f]+))?(?:\/(pictures|fill))?$/);
+    if (wsMatch) {
+      const method = init?.method ?? "GET";
+      const [, id, sub] = wsMatch;
+      worksheetCalls.push({ method, path: url });
+      if (!id && method === "POST") {
+        worksheet = opts.worksheet ?? WORKSHEET;
+        return json(worksheet, 201);
+      }
+      if (!worksheet || id !== worksheet.worksheet_id) return json({ detail: "Not found (unknown or expired id)." }, 404);
+      if (sub === "pictures") return json({ picture_id: `${++pictures}`.padStart(32, "a"), width: 160, height: 100 }, 201);
+      if (sub === "fill") {
+        const req = JSON.parse(String(init?.body)) as FillRequest;
+        fills.push(req);
+        const r = opts.fillReply?.(req) ?? {};
+        if (r.status && r.status >= 400) return json({ detail: r.detail ?? "error" }, r.status);
+        const type = { jpeg: "image/jpeg", png: "image/png", pdf: "application/pdf" }[req.format];
+        return new Response(`fake ${req.format}`, { status: 200, headers: { "Content-Type": type,
+          "X-Fill-Log": r.log ?? req.sections.map((s) => `page: ${s.lines.length + s.line_list.length} lines, size 0.85, 0 left empty`).join(" | ") } });
+      }
+      if (method === "DELETE") {
+        worksheet = null;
+        return new Response(null, { status: 204 });
+      }
+      return json(worksheet);
     }
     const patch = url.match(/\/api\/libraries\/[^/]+\/glyphs\/([^/?]+)$/);
     if (patch && init?.method === "PATCH") {
@@ -95,7 +134,7 @@ export function fakeApi(opts: {
     return json({ detail: "no such route" }, 404);
   });
   vi.stubGlobal("fetch", fetchMock);
-  return { fetchMock, renders, patches };
+  return { fetchMock, renders, patches, fills, worksheetCalls };
 }
 
 /** Make every fetch fail the way it does when the API isn't running. */

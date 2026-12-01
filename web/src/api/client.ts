@@ -1,4 +1,6 @@
-import type { ApiConfig, GlyphChar, Library, RenderRequest, RenderResult, Variant } from "./types";
+import type {
+  ApiConfig, FillRequest, GlyphChar, Library, RenderRequest, RenderResult, UploadedPicture, Variant, Worksheet,
+} from "./types";
 
 /** Empty in development (Vite proxies /api); the deployed API's origin in production. */
 const BASE = (import.meta.env.VITE_API_BASE ?? "").replace(/\/+$/, "");
@@ -95,4 +97,46 @@ export function parseMissing(header: string | null): string[] {
     .map((s) => s.trim())
     .filter((s) => /^U\+[0-9A-F]{4,6}$/i.test(s))
     .map((s) => String.fromCodePoint(parseInt(s.slice(2), 16)));
+}
+
+// -- worksheets -------------------------------------------------------------------------------
+
+async function upload<T>(path: string, file: File, signal?: AbortSignal): Promise<T> {
+  const form = new FormData();
+  form.append("file", file);
+  return (await request(path, { method: "POST", body: form, signal })).json() as Promise<T>;
+}
+
+const ws = (id: string) => `/api/worksheets/${encodeURIComponent(id)}`;
+
+export function uploadWorksheet(file: File, signal?: AbortSignal): Promise<Worksheet> {
+  return upload<Worksheet>("/api/worksheets", file, signal);
+}
+
+export function getWorksheet(id: string, signal?: AbortSignal): Promise<Worksheet> {
+  return getJson<Worksheet>(ws(id), signal);
+}
+
+/** The stored photo, scaled down for display; overlay coordinates stay in full-size pixels. */
+export function worksheetPhotoUrl(id: string, maxWidth = 1600): string {
+  return `${BASE}${ws(id)}/photo?max_width=${maxWidth}`;
+}
+
+export function uploadPicture(worksheetId: string, file: File): Promise<UploadedPicture> {
+  return upload<UploadedPicture>(`${ws(worksheetId)}/pictures`, file);
+}
+
+export async function fillWorksheet(worksheetId: string, req: FillRequest, signal?: AbortSignal):
+  Promise<{ blob: Blob; log: string }> {
+  const res = await request(`${ws(worksheetId)}/fill`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(req),
+    signal,
+  });
+  return { blob: await res.blob(), log: res.headers.get("X-Fill-Log") ?? "" };
+}
+
+export async function deleteWorksheet(id: string): Promise<void> {
+  await request(ws(id), { method: "DELETE" });
 }

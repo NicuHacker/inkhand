@@ -133,18 +133,21 @@ class LineIn(Strict):
 
 
 class SectionIn(Strict):
-    """Text for a group of lines. Give detected line indices, or explicit lines, not both."""
-    lines: list[int] | None = Field(None, min_length=1, description="indices from the worksheet's detected lines")
-    line_list: list[LineIn] | None = Field(None, min_length=1)
+    """Text for a group of lines: detected line indices, explicit (e.g. hand-drawn) lines, or both.
+
+    The lines are written top to bottom, whatever order they are given in.
+    """
+    lines: list[int] | None = Field(None, description="indices from the worksheet's detected lines")
+    line_list: list[LineIn] | None = Field(None, description="explicit lines, in photo pixels")
     text: list[str] = Field(min_length=1, description="paragraphs")
     indent: bool = True
     hang: bool = False
     spacing_scale: float = Field(1.0, ge=0.5, le=2.0)
 
     @model_validator(mode="after")
-    def one_kind_of_lines(self):
-        if (self.lines is None) == (self.line_list is None):
-            raise ValueError("give exactly one of `lines` or `line_list`")
+    def has_lines(self):
+        if not (self.lines or self.line_list):
+            raise ValueError("give at least one line, in `lines` or `line_list`")
         return self
 
 

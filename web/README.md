@@ -2,7 +2,10 @@
 
 The browser front end for inkhand. **Write** (`/`): type on the left, watch it appear in your handwriting
 on the right, then export PNG, JPG or PDF. **Library** (`/library`): every character with all of its
-variants on a shared baseline, in your ink colour; switch off variants that came out badly. React + Vite + TypeScript + Tailwind. It holds no handwriting logic of its
+variants on a shared baseline, in your ink colour; switch off variants that came out badly.
+**Worksheet** (`/worksheet`): upload a photo of a worksheet page, click the printed lines the API found
+(or draw ones it missed), type what goes on them, mark the page's corners and any picture frames, and
+download the result as a photo, a flattened scan or an A4 page (JPG, PNG or PDF). React + Vite + TypeScript + Tailwind. It holds no handwriting logic of its
 own; every page comes from the inkhand API (`src/inkhand_api`).
 
 ## Run it
@@ -36,8 +39,8 @@ To write with a library built through the API instead of the demo, open
 | `npm run build` | typecheck, then a production build into `dist/` |
 
 For a production build, set `VITE_API_BASE` to the deployed API's origin (and add the site's origin to
-the API's `INKHAND_CORS_ORIGINS`). The host must serve `index.html` for `/library` as well (an SPA
-fallback); Vite's dev and preview servers already do.
+the API's `INKHAND_CORS_ORIGINS`). The host must serve `index.html` for `/library` and `/worksheet` as
+well (an SPA fallback); Vite's dev and preview servers already do.
 
 ## How it fits together
 
@@ -53,6 +56,10 @@ src/
   components/           TextPanel, StyleControls, Preview, ExportPanel, StatusScreen, ui primitives
   Editor.tsx            Write: one grid, reading order on phones, two columns on wide screens
   LibraryPage.tsx       Library: coverage, filters, search, a card per character (GlyphCard)
+  WorksheetPage.tsx     Worksheet: upload, or reopen the page this browser was working on
+  components/worksheet/ PhotoCanvas (SVG overlay in photo pixels, draggable corners), SectionsPanel,
+                        PagePanel (corners, pictures), OutputPanel (result, preview, download)
+  lib/worksheet.ts      the worksheet without React: reducer, geometry, building the fill request
   test/fakeApi.ts       a stand-in for the API behind fetch, used by every test
 ```
 

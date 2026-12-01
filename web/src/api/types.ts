@@ -75,3 +75,67 @@ export interface GlyphChar {
   codepoint: string;
   variants: Variant[];
 }
+
+// -- worksheets -------------------------------------------------------------------------------
+
+/** A point in the worksheet photo's own pixels. */
+export type Point = [number, number];
+
+/** A printed answer line the API found on the photo: y = k[0] * x + k[1], from x0 to x1. */
+export interface PrintedLine {
+  index: number;
+  x0: number;
+  x1: number;
+  y0: number;
+  y1: number;
+  k: [number, number];
+}
+
+export interface Worksheet {
+  worksheet_id: string;
+  width: number;
+  height: number;
+  lines: PrintedLine[];
+  expires_at: number | null;
+}
+
+export interface UploadedPicture {
+  picture_id: string;
+  width: number;
+  height: number;
+}
+
+export interface LineIn {
+  x0: number;
+  x1: number;
+  k: [number, number];
+}
+
+export interface FillSection {
+  lines: number[];
+  line_list: LineIn[];
+  text: string[];
+  indent: boolean;
+  spacing_scale: number;
+}
+
+export interface FillFrame {
+  picture_id: string;
+  quad: Point[];
+  inset: number;
+}
+
+export type FillOutput = "photo" | "scan" | "a4";
+export type FillFormat = "jpeg" | "png" | "pdf";
+
+export interface FillRequest {
+  library_id: string;
+  sections: FillSection[];
+  frames: FillFrame[];
+  page_quad: Point[] | null;
+  ink: string;
+  seed: number;
+  upscale: number;
+  output: FillOutput;
+  format: FillFormat;
+}
