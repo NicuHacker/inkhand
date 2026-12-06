@@ -103,18 +103,18 @@ export function LibraryPage({ library, config, onChanged }: {
       {saveError && (
         <div role="alert" className="flex items-start justify-between gap-3 rounded-lg bg-danger-soft px-3 py-2 text-sm text-danger">
           <span className="flex items-start gap-2"><AlertIcon className="mt-0.5 shrink-0" />{saveError}</span>
-          <Button variant="ghost" onClick={dismissError} className="!py-0.5 text-danger">Dismiss</Button>
+          <Button variant="ghost" onClick={dismissError} className="!py-0.5 !text-danger">Dismiss</Button>
         </div>
       )}
 
       <div className="flex flex-wrap items-end justify-between gap-4">
         <Segmented label="Show" value={group} options={GROUPS} onChange={(g) => { setGroup(g); setQuery(""); }} />
         <div>
-          <label htmlFor={searchId} className="mb-1.5 block text-xs font-medium text-muted">Find characters</label>
+          <label htmlFor={searchId} className="mb-2 block text-[13px] text-muted">Find characters</label>
           <input id={searchId} type="search" value={query} onChange={(e) => setQuery(e.target.value)}
                  placeholder="e.g. ășț" autoComplete="off" spellCheck={false}
-                 className="w-48 rounded-lg border border-line bg-panel px-3 py-1.5 text-sm text-fg
-                            placeholder:text-muted/70 focus:border-accent focus:outline-none" />
+                 className="w-48 rounded-lg bg-fill px-3 py-1.5 text-sm text-fg
+                            placeholder:text-muted focus:bg-panel focus:outline-none focus:ring-3 focus:ring-accent/40" />
         </div>
       </div>
 

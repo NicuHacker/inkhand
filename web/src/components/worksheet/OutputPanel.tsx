@@ -61,7 +61,7 @@ export function OutputPanel({ output, onChange, plan, busy, onPreview, onDownloa
         <Segmented label="File" value={output.format} options={FORMATS} onChange={(format) => onChange({ format })} />
 
         <fieldset>
-          <legend className="mb-1.5 text-xs font-medium text-muted">Ink</legend>
+          <legend className="mb-2 text-[13px] text-muted">Ink</legend>
           <div className="flex flex-wrap items-center gap-2">
             {WORKSHEET_INKS.map((ink) => (
               <label key={ink.value} title={ink.name}>
@@ -78,22 +78,22 @@ export function OutputPanel({ output, onChange, plan, busy, onPreview, onDownloa
         </fieldset>
 
         <div>
-          <label htmlFor={seedId} className="mb-1.5 block text-xs font-medium text-muted">Variation</label>
+          <label htmlFor={seedId} className="mb-2 block text-[13px] text-muted">Variation</label>
           <div className="flex items-center gap-2">
             <input id={seedId} type="number" min={0} value={output.seed} inputMode="numeric"
                    onChange={(e) => {
                      const seed = Math.trunc(Number(e.target.value));
                      if (Number.isFinite(seed) && seed >= 0) onChange({ seed });
                    }}
-                   className="w-24 rounded-lg border border-line bg-panel px-2 py-1 text-sm tabular-nums text-fg
-                              focus:border-accent focus:outline-none" />
+                   className="w-24 rounded-lg bg-fill px-2 py-1 text-sm tabular-nums text-fg
+                              focus:bg-panel focus:outline-none focus:ring-3 focus:ring-accent/40" />
             <Button onClick={() => onChange({ seed: randomSeed() })}><ShuffleIcon /> New variation</Button>
           </div>
         </div>
 
         {(plan.blocking.length > 0 || plan.warnings.length > 0) && (
           <ul className="space-y-1.5 text-xs leading-relaxed">
-            {plan.blocking.map((m) => <li key={m} className="rounded-lg bg-desk px-3 py-2 text-fg">{m}</li>)}
+            {plan.blocking.map((m) => <li key={m} className="rounded-lg bg-fill px-3 py-2 text-fg">{m}</li>)}
             {plan.warnings.map((m) => (
               <li key={m} className="flex items-start gap-1.5 rounded-lg bg-warn-soft px-3 py-2 text-warn">
                 <AlertIcon className="mt-0.5 shrink-0" />{m}
@@ -122,7 +122,7 @@ export function OutputPanel({ output, onChange, plan, busy, onPreview, onDownloa
           {confirming ? (
             <span className="flex items-center gap-1.5 text-fg">
               Delete this photo from the server?
-              <Button variant="ghost" className="!px-2 text-xs text-danger" onClick={onRemove}>Delete</Button>
+              <Button variant="ghost" className="!px-2 text-xs !text-danger" onClick={onRemove}>Delete</Button>
               <Button variant="ghost" className="!px-2 text-xs" onClick={() => setConfirming(false)}>Keep</Button>
             </span>
           ) : (

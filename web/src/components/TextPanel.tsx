@@ -27,8 +27,8 @@ export function TextPanel({ text, maxChars, onChange }: {
         aria-describedby={counterId}
         aria-invalid={over}
         placeholder="Type or paste anything…"
-        className="block w-full resize-y rounded-lg border border-line bg-panel px-3 py-2 text-[15px] leading-relaxed
-                   text-fg placeholder:text-muted/70 focus:border-accent focus:outline-none"
+        className="block w-full resize-y rounded-lg bg-fill px-3.5 py-2.5 text-[17px] leading-[1.47]
+                   text-fg placeholder:text-muted focus:bg-panel focus:outline-none focus:ring-3 focus:ring-accent/40"
       />
       <p id={counterId} className={`mt-1.5 text-right text-xs tabular-nums ${over ? "text-danger" : "text-muted"}`}>
         {over && "Too long to write: shorten it. "}

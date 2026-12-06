@@ -24,18 +24,18 @@ export function Preview({ preview, current, page, onPage, paused, className = ""
   const status = error ? "" : pending ? "Writing…" : paused ? "Paused" : url ? "Up to date" : "";
 
   return (
-    <section aria-label="Preview" className={`lg:sticky lg:top-6 lg:self-start ${className}`}>
-      <div className="mx-auto" style={{ width: `min(100%, calc((100dvh - 10rem) * ${aspect}))` }}>
+    <section aria-label="Preview" className={`lg:sticky lg:top-20 lg:self-start ${className}`}>
+      <div className="mx-auto" style={{ width: `min(100%, calc((100dvh - 11rem) * ${aspect}))` }}>
         <div className="relative w-full" style={{ aspectRatio: aspect }}>
           {url ? (
             <img src={url}
                  alt={`Handwritten page ${pageIndex + 1} of ${pageCount}`}
                  className={`absolute inset-0 size-full rounded-[3px] bg-white object-contain
-                             shadow-[0_1px_2px_rgba(0,0,0,0.08),0_12px_32px_-8px_rgba(60,40,10,0.28)]
+                             shadow-[0_1px_2px_rgba(0,0,0,0.08),0_12px_32px_-8px_rgba(0,0,0,0.28)]
                              transition-opacity duration-200 ${pending ? "opacity-75" : "opacity-100"}`} />
           ) : (
             <div aria-hidden="true"
-                 className="absolute inset-0 animate-pulse rounded-[3px] bg-white/80 shadow-[0_12px_32px_-8px_rgba(60,40,10,0.2)]" />
+                 className="absolute inset-0 animate-pulse rounded-[3px] bg-white/80 shadow-[0_12px_32px_-8px_rgba(0,0,0,0.2)]" />
           )}
           {pending && (
             <div className="absolute right-3 top-3 rounded-full bg-panel/90 p-1.5 text-accent shadow-sm">

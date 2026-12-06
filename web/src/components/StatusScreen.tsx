@@ -7,8 +7,8 @@ const START_API = "python -m inkhand_api.main --demo-lib data/lib --demo-editabl
 
 function Card({ title, children, onRetry }: { title: string; children: ReactNode; onRetry?: () => void }) {
   return (
-    <div className="mx-auto mt-10 max-w-xl rounded-xl border border-line bg-panel p-6 shadow-sm">
-      <h2 className="font-serif text-xl text-fg">{title}</h2>
+    <div className="mx-auto mt-10 max-w-xl rounded-2xl bg-panel p-7 shadow-sm">
+      <h2 className="text-[21px] font-semibold tracking-[0.011em] text-fg">{title}</h2>
       <div className="mt-3 space-y-3 text-sm leading-relaxed text-muted">{children}</div>
       {onRetry && <Button variant="primary" className="mt-5" onClick={onRetry}>Try again</Button>}
     </div>
@@ -16,7 +16,7 @@ function Card({ title, children, onRetry }: { title: string; children: ReactNode
 }
 
 function Command({ children }: { children: string }) {
-  return <pre className="overflow-x-auto rounded-lg bg-desk px-3 py-2 font-mono text-xs text-fg">{children}</pre>;
+  return <pre className="overflow-x-auto rounded-lg bg-fill px-3 py-2 font-mono text-xs text-fg">{children}</pre>;
 }
 
 /** Everything that can stand between the user and the editor: loading, no API, no library. */

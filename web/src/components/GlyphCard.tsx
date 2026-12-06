@@ -52,8 +52,7 @@ function VariantTile({ variant, index, char, ink, editable, onToggle }: {
       />
       {!variant.enabled && (
         <span aria-hidden="true"
-              className="absolute bottom-1 left-1/2 -translate-x-1/2 rounded bg-fg/75 px-1 text-[10px] font-medium
-                         uppercase tracking-wide text-panel">
+              className="absolute bottom-1 left-1/2 -translate-x-1/2 rounded-full bg-black/60 px-1.5 text-[10px] font-medium text-white">
           off
         </span>
       )}
@@ -69,10 +68,10 @@ export function GlyphCard({ glyph, ink, editable, onToggle }: {
 }) {
   const on = glyph.variants.filter((v) => v.enabled).length;
   return (
-    <li className="rounded-xl border border-line bg-panel p-3 shadow-sm">
+    <li className="rounded-xl bg-panel p-3.5 shadow-sm">
       <div className="mb-2 flex items-baseline justify-between gap-2">
-        <span className="font-serif text-2xl leading-none text-fg">{glyph.char}</span>
-        <span className="text-[11px] tabular-nums text-muted">
+        <span className="text-2xl font-semibold leading-none text-fg">{glyph.char}</span>
+        <span className="text-xs tabular-nums text-muted">
           {glyph.codepoint} · {on}/{glyph.variants.length} on
         </span>
       </div>

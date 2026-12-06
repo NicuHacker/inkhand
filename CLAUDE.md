@@ -49,6 +49,10 @@ call it and never the engine directly. `store.py` owns everything on disk under 
 - **React Hooks lint rules are on** (incl. `set-state-in-effect`, `refs`, `purity`): set state only in async
   callbacks inside effects, derive everything else during render.
 - **No third-party requests** from the page: no web fonts, icon CDNs or analytics.
+- **Apple-style design.** Colours, radii and shadows are theme tokens in `web/src/index.css` (light, dark and
+  increased contrast): use them, don't invent new values. Blue (`accent`, `link`) means "you can press this";
+  cards are `bg-panel` on the gray `desk`, fields and tracks are `bg-fill`, buttons are capsules (`ui.tsx`).
+  The handwritten page and glyph tiles always stay white paper.
 - **Four pages, no router library:** `useRoute` (History API) switches Home `/`, Write `/write`, Library `/library`
   and Worksheet `/worksheet`; keep `?library=<id>` in links (`hrefOf`). Home must render without the API. Glyphs
   are shown with `?ink=` (RGBA from the API), never as raw masks.

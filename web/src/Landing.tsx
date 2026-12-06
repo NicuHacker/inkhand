@@ -5,6 +5,7 @@ import inkMask from "../../docs/images/ink_mask.png";
 import realVsGenerated from "../../docs/images/real_vs_generated.jpg";
 import renderedSample from "../../docs/images/rendered_sample.jpg";
 import { BeforeAfter } from "./components/BeforeAfter";
+import { ChevronRightIcon } from "./components/icons";
 import { hrefOf, type Route } from "./hooks/useRoute";
 
 /** real_vs_generated.jpg is two labelled panels stacked; these are the panels without their labels. */
@@ -14,6 +15,7 @@ const COMPARE = {
   generated: { top: 460, height: 292 },     // ends in the gap before the next paragraph (y 738-763)
 };
 
+/** A link into the app: a filled capsule for the main action, or blue text with a chevron. */
 function AppLink({ to, onNavigate, primary = false, children }: {
   to: Route;
   onNavigate: (route: Route) => void;
@@ -27,10 +29,23 @@ function AppLink({ to, onNavigate, primary = false, children }: {
   };
   return (
     <a href={hrefOf(to)} onClick={onClick}
-       className={`inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-sm font-medium transition ${primary
-         ? "bg-accent text-panel shadow-sm hover:opacity-90" : "border border-line bg-panel text-fg hover:bg-desk/70"}`}>
+       className={primary
+         ? "inline-flex min-h-11 items-center rounded-full bg-accent px-[22px] py-2.5 text-[17px] font-normal " +
+           "text-on-accent transition-[background-color,transform] duration-150 hover:bg-accent-hover active:scale-[0.97]"
+         : "group inline-flex min-h-11 items-center gap-0.5 text-[17px] text-link hover:underline underline-offset-4"}>
       {children}
+      {!primary && <ChevronRightIcon width={18} height={18} className="transition-transform group-hover:translate-x-0.5" />}
     </a>
+  );
+}
+
+function SectionHeader({ id, title, intro }: { id: string; title: string; intro: string }) {
+  return (
+    <div className="mx-auto max-w-3xl text-center">
+      <h2 id={id} className="text-[32px] font-semibold leading-[1.125] tracking-[0.004em] text-fg sm:text-[48px]
+                             sm:leading-[1.08] sm:tracking-[-0.003em]">{title}</h2>
+      <p className="mt-4 text-[19px] leading-[1.42] text-muted sm:text-[21px] sm:leading-[1.38]">{intro}</p>
+    </div>
   );
 }
 
@@ -43,16 +58,16 @@ function Step({ n, title, image, alt, fit = "contain", children }: {
   children: ReactNode;
 }) {
   return (
-    <li className="flex flex-col overflow-hidden rounded-xl border border-line bg-panel shadow-sm">
+    <li className="flex flex-col overflow-hidden rounded-2xl bg-panel">
       {/* The image is pinned inside a 4:3 box, so tall images can't stretch the card. */}
       <div className="relative aspect-[4/3] overflow-hidden bg-white">
         <img src={image} alt={alt} loading="lazy" decoding="async"
-             className={`absolute inset-0 size-full ${fit === "top" ? "object-cover object-top" : "object-contain p-2"}`} />
+             className={`absolute inset-0 size-full ${fit === "top" ? "object-cover object-top" : "object-contain p-3"}`} />
       </div>
-      <div className="flex-1 p-4">
-        <p className="text-xs font-semibold uppercase tracking-wider text-accent">Step {n}</p>
-        <h3 className="mt-1 font-serif text-lg text-fg">{title}</h3>
-        <p className="mt-1.5 text-sm leading-relaxed text-muted">{children}</p>
+      <div className="flex-1 p-6 sm:p-7">
+        <p className="text-sm font-semibold text-muted">Step {n}</p>
+        <h3 className="mt-1 text-[21px] font-semibold leading-[1.19] tracking-[0.011em] text-fg">{title}</h3>
+        <p className="mt-2 text-[17px] leading-[1.47] text-muted">{children}</p>
       </div>
     </li>
   );
@@ -65,56 +80,63 @@ function Feature({ title, to, onNavigate, children }: {
   children: ReactNode;
 }) {
   return (
-    <div className="rounded-xl border border-line bg-panel p-5 shadow-sm">
-      <h3 className="font-serif text-lg text-fg">{title}</h3>
-      <p className="mt-1.5 text-sm leading-relaxed text-muted">{children}</p>
+    <div className="flex flex-col rounded-2xl bg-page-alt p-7 sm:p-9">
+      <h3 className="text-[24px] font-semibold leading-[1.17] tracking-[0.009em] text-fg sm:text-[28px]">{title}</h3>
+      <p className="mt-3 flex-1 text-[17px] leading-[1.47] text-muted">{children}</p>
       {to && (
-        <a href={hrefOf(to)} className="mt-3 inline-block text-sm font-medium text-accent hover:underline"
-           onClick={(e) => {
-             if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
-             e.preventDefault();
-             onNavigate(to);
-           }}>
-          Open {title.toLowerCase()} →
-        </a>
+        <div className="mt-4">
+          <AppLink to={to} onNavigate={onNavigate}>Open {title}</AppLink>
+        </div>
       )}
     </div>
   );
 }
 
+function Reason({ lead, children }: { lead: string; children: ReactNode }) {
+  return (
+    <li className="rounded-2xl bg-panel p-7 text-[17px] leading-[1.47] text-muted">
+      <span className="font-semibold text-fg">{lead}</span> {children}
+    </li>
+  );
+}
+
+const SECTION = "px-4 py-20 sm:px-6 sm:py-28 lg:py-32";
+
 /** The front page: what inkhand is, the real-vs-generated comparison, how it works, and the way in. */
 export function Landing({ onNavigate }: { onNavigate: (route: Route) => void }) {
   return (
-    <div className="space-y-20 pb-6">
-      <section>
-        <div className="max-w-3xl">
-          <h2 className="font-serif text-4xl leading-tight text-fg sm:text-5xl">
+    <div>
+      <section className="bg-page px-4 pb-20 pt-16 sm:px-6 sm:pb-28 sm:pt-24">
+        <div className="mx-auto max-w-[980px] text-center">
+          <p className="text-[21px] font-semibold tracking-[0.011em] text-muted sm:text-[24px]">inkhand</p>
+          <h1 className="mt-2 text-[44px] font-semibold leading-[1.08] tracking-[-0.003em] text-fg sm:text-[64px]
+                         sm:leading-[1.0625] sm:tracking-[-0.009em] lg:text-[80px] lg:leading-[1.05] lg:tracking-[-0.015em]">
             Your own handwriting, from a few phone photos.
-          </h2>
-          <p className="mt-5 max-w-2xl text-lg leading-relaxed text-muted">
+          </h1>
+          <p className="mx-auto mt-6 max-w-2xl text-[19px] leading-[1.42] text-muted sm:text-[21px] sm:leading-[1.38]">
             inkhand cuts the real letters out of a photo of your handwriting, keeps several versions of each one,
-            and writes anything you type with them, never the same letter twice in a row.
+            and writes anything you type with them.
+            <span className="mt-1 block text-fg">No font file. No machine learning.</span>
           </p>
-          <p className="mt-3 text-sm font-medium text-fg">No font file. No machine learning.</p>
-          <div className="mt-7 flex flex-wrap gap-3">
-            <AppLink to="write" onNavigate={onNavigate} primary>Start writing →</AppLink>
+          <div className="mt-8 flex flex-wrap items-center justify-center gap-x-8 gap-y-3">
+            <AppLink to="write" onNavigate={onNavigate} primary>Start writing</AppLink>
             <AppLink to="worksheet" onNavigate={onNavigate}>Fill in a worksheet</AppLink>
           </div>
         </div>
-        <div className="mx-auto mt-12 max-w-5xl">
+        <div className="mx-auto mt-14 max-w-5xl sm:mt-16">
           <BeforeAfter src={realVsGenerated} size={COMPARE.size} before={COMPARE.real} after={COMPARE.generated}
                        beforeLabel="Written by hand" afterLabel="Written by inkhand"
                        beforeAlt="A paragraph written by hand on a notebook page, photographed with a phone"
                        afterAlt="The same paragraph written by inkhand from that writer's glyphs" />
-          <p className="mt-3 text-center text-sm text-muted">
+          <p className="mt-4 text-center text-sm text-muted">
             Drag to compare a paragraph written by hand with the same paragraph written by inkhand.
           </p>
         </div>
       </section>
 
-      <section aria-labelledby="how">
-        <h2 id="how" className="font-serif text-3xl text-fg">How it works</h2>
-        <ol className="mt-6 grid gap-5 md:grid-cols-3">
+      <section aria-labelledby="how" className={`bg-page-alt ${SECTION}`}>
+        <SectionHeader id="how" title="How it works" intro="One photographed sheet in, pages of handwriting out." />
+        <ol className="mx-auto mt-12 grid max-w-6xl gap-5 sm:mt-16 md:grid-cols-3">
           <Step n={1} title="Photograph an alphabet sheet" image={inkMask}
                 alt="The ink of an alphabet sheet, separated from paper, lighting and notebook rules">
             Write each character a few times on a notebook page and take a photo. The paper, the lighting and the
@@ -133,9 +155,9 @@ export function Landing({ onNavigate }: { onNavigate: (route: Route) => void }) 
         </ol>
       </section>
 
-      <section aria-labelledby="what" className="space-y-6">
-        <h2 id="what" className="font-serif text-3xl text-fg">What you can do</h2>
-        <div className="grid gap-5 md:grid-cols-2">
+      <section aria-labelledby="what" className={`bg-page ${SECTION}`}>
+        <SectionHeader id="what" title="What you can do" intro="Three tools, one handwriting library behind them." />
+        <div className="mx-auto mt-12 grid max-w-[980px] gap-5 sm:mt-16 md:grid-cols-2">
           <Feature title="Write" to="write" onNavigate={onNavigate}>
             Type on the left and watch it appear in the handwriting on the right. Pick the ink, paper, page size,
             letter size and spacing, then download a PNG, JPG or a PDF of every page at 300 dpi.
@@ -155,21 +177,26 @@ export function Landing({ onNavigate }: { onNavigate: (route: Route) => void }) 
         </div>
       </section>
 
-      <section aria-labelledby="why" className="rounded-2xl border border-line bg-panel p-6 shadow-sm sm:p-8">
-        <h2 id="why" className="font-serif text-2xl text-fg">Why it looks handwritten</h2>
-        <ul className="mt-4 grid gap-x-8 gap-y-4 text-sm leading-relaxed text-muted md:grid-cols-2">
-          <li><span className="font-semibold text-fg">Glyphs, not a font.</span> A font has one shape per letter; real
-            handwriting has several. Keeping every version, and never repeating one back to back, removes the
-            copy-paste look that handwriting fonts give away.</li>
-          <li><span className="font-semibold text-fg">Soft ink, not vector outlines.</span> Each letter keeps the pen's
-            pressure and texture straight from the photo.</li>
-          <li><span className="font-semibold text-fg">No machine learning, on purpose.</span> One photographed sheet is
-            enough, it runs on a laptop in seconds, and every step can be inspected.</li>
-          <li><span className="font-semibold text-fg">Sized by line spacing.</span> The same library writes at any size
-            and fits any ruled paper.</li>
+      <section aria-labelledby="why" className={`bg-page-alt ${SECTION}`}>
+        <SectionHeader id="why" title="Why it looks handwritten"
+                       intro="Real handwriting is never the same twice. inkhand keeps it that way." />
+        <ul className="mx-auto mt-12 grid max-w-[980px] gap-5 sm:mt-16 md:grid-cols-2">
+          <Reason lead="Glyphs, not a font.">
+            A font has one shape per letter; real handwriting has several. Keeping every version, and never
+            repeating one back to back, removes the copy-paste look that handwriting fonts give away.
+          </Reason>
+          <Reason lead="Soft ink, not vector outlines.">
+            Each letter keeps the pen's pressure and texture straight from the photo.
+          </Reason>
+          <Reason lead="No machine learning, on purpose.">
+            One photographed sheet is enough, it runs on a laptop in seconds, and every step can be inspected.
+          </Reason>
+          <Reason lead="Sized by line spacing.">
+            The same library writes at any size and fits any ruled paper.
+          </Reason>
         </ul>
-        <div className="mt-6">
-          <AppLink to="write" onNavigate={onNavigate} primary>Try it with the demo library →</AppLink>
+        <div className="mt-14 flex justify-center">
+          <AppLink to="write" onNavigate={onNavigate} primary>Try it with the demo library</AppLink>
         </div>
       </section>
     </div>

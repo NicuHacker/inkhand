@@ -45,11 +45,11 @@ export function ExportPanel({ libraryId, text, style, pageIndex, pageCount, disa
         {FORMATS.map(({ format, label, hint }) => (
           <Button key={format} variant={format === "pdf" ? "primary" : "secondary"} disabled={disabled || busy !== null}
                   onClick={() => exportAs(format)} aria-label={`Download ${label}, ${hint}`}
-                  className="flex-col !gap-0 py-2">
+                  className="flex-col !gap-0 !rounded-xl py-2.5">
             <span className="inline-flex items-center gap-1.5">
               {busy === format ? <Spinner /> : <DownloadIcon />} {label}
             </span>
-            <span className="text-[11px] font-normal opacity-75">
+            <span className="text-xs font-normal opacity-75">
               {hint === "this page" && pageCount > 1 ? `page ${pageIndex + 1}` : hint}
             </span>
           </Button>

@@ -11,12 +11,16 @@ import { WorksheetPage } from "./WorksheetPage";
 
 function LibraryBadge({ library }: { library: Library }) {
   return (
-    <p className="rounded-full border border-line bg-panel px-3 py-1 text-xs text-muted">
-      <span className="font-medium text-fg">{library.is_demo ? "Demo library" : "Your library"}</span>
+    <p className="hidden text-xs text-muted lg:block">
+      <span className="text-fg">{library.is_demo ? "Demo library" : "Your library"}</span>
       {" · "}{library.char_count} characters · {library.enabled_count} glyphs
     </p>
   );
 }
+
+/** A plain left click, not one that opens a new tab or window. */
+const plainClick = (e: MouseEvent<HTMLAnchorElement>) =>
+  !(e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0);
 
 function NavLink({ to, current, onNavigate, children }: {
   to: Route;
@@ -25,15 +29,11 @@ function NavLink({ to, current, onNavigate, children }: {
   children: ReactNode;
 }) {
   const active = to === current;
-  const onClick = (e: MouseEvent<HTMLAnchorElement>) => {
-    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;   // new tab etc.
-    e.preventDefault();
-    onNavigate(to);
-  };
   return (
-    <a href={hrefOf(to)} onClick={onClick} aria-current={active ? "page" : undefined}
-       className={`rounded-md px-3 py-1 text-sm transition ${active
-         ? "bg-panel text-fg shadow-sm" : "text-muted hover:text-fg"}`}>
+    <a href={hrefOf(to)} aria-current={active ? "page" : undefined}
+       onClick={(e) => { if (plainClick(e)) { e.preventDefault(); onNavigate(to); } }}
+       className={`rounded-full px-3 py-1.5 text-sm transition-colors duration-150 ${active
+         ? "bg-fill font-medium text-fg" : "text-muted hover:text-fg"}`}>
       {children}
     </a>
   );
@@ -50,52 +50,47 @@ export default function App() {
                        library: "Library · inkhand", worksheet: "Worksheet · inkhand" }[route];
   }, [route]);
 
+  const app = state.status !== "ready" ? <StatusScreen state={state} onRetry={retry} />
+    : state.library.status !== "ready" ? (
+      <StatusScreen onRetry={retry} state={{
+        status: "error", config: state.config,
+        error: new ApiError(409, state.library.status === "building"
+          ? "This library is still being built. Try again in a few seconds."
+          : `This library could not be built: ${state.library.error ?? "unknown error"}`),
+      }} />
+    ) : route === "library" ? <LibraryPage library={state.library} config={state.config} onChanged={reload} />
+      : route === "worksheet" ? <WorksheetPage library={state.library} config={state.config} />
+        : <Editor library={state.library} config={state.config} />;
+
   return (
-    <div className="mx-auto flex min-h-dvh max-w-7xl flex-col px-4 py-5 sm:px-6 lg:px-8">
-      <header className="mb-6 flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="font-serif text-3xl leading-none">
-            <a href={hrefOf("home")} className="text-accent" aria-current={route === "home" ? "page" : undefined}
-               onClick={(e) => {
-                 if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
-                 e.preventDefault();
-                 navigate("home");
-               }}>inkhand</a>
-          </h1>
-          <p className="mt-1.5 text-sm text-muted">Your own handwriting, from a few phone photos.</p>
-        </div>
-        <div className="flex flex-wrap items-center gap-3">
-          <nav aria-label="Main" className="flex gap-0.5 rounded-lg border border-line bg-desk/60 p-0.5">
-            <NavLink to="write" current={route} onNavigate={navigate}>Write</NavLink>
-            <NavLink to="library" current={route} onNavigate={navigate}>Library</NavLink>
-            <NavLink to="worksheet" current={route} onNavigate={navigate}>Worksheet</NavLink>
-          </nav>
-          {state.status === "ready" && route !== "home" && <LibraryBadge library={state.library} />}
+    <div className="flex min-h-dvh flex-col">
+      {/* The controls float on a thin translucent bar that the content scrolls under. */}
+      <header className="glass-bar sticky top-0 z-50 border-b border-line/60">
+        <div className="mx-auto flex h-13 max-w-7xl items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
+          <a href={hrefOf("home")} aria-current={route === "home" ? "page" : undefined}
+             className="text-[19px] font-semibold tracking-[-0.02em] text-fg"
+             onClick={(e) => { if (plainClick(e)) { e.preventDefault(); navigate("home"); } }}>inkhand</a>
+          <div className="flex items-center gap-4">
+            {state.status === "ready" && route !== "home" && <LibraryBadge library={state.library} />}
+            <nav aria-label="Main" className="flex gap-0.5">
+              <NavLink to="write" current={route} onNavigate={navigate}>Write</NavLink>
+              <NavLink to="library" current={route} onNavigate={navigate}>Library</NavLink>
+              <NavLink to="worksheet" current={route} onNavigate={navigate}>Worksheet</NavLink>
+            </nav>
+          </div>
         </div>
       </header>
 
       <main className="flex-1">
-        {route === "home" ? <Landing onNavigate={navigate} /> : state.status === "ready" ? (
-          state.library.status === "ready" ? (
-            route === "library" ? <LibraryPage library={state.library} config={state.config} onChanged={reload} />
-              : route === "worksheet" ? <WorksheetPage library={state.library} config={state.config} />
-                : <Editor library={state.library} config={state.config} />
-          ) : (
-            <StatusScreen onRetry={retry} state={{
-              status: "error", config: state.config,
-              error: new ApiError(409, state.library.status === "building"
-                ? "This library is still being built. Try again in a few seconds."
-                : `This library could not be built: ${state.library.error ?? "unknown error"}`),
-            }} />
-          )
-        ) : (
-          <StatusScreen state={state} onRetry={retry} />
-        )}
+        {route === "home" ? <Landing onNavigate={navigate} />
+          : <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8">{app}</div>}
       </main>
 
-      <footer className="mt-10 border-t border-line pt-4 text-xs text-muted">
-        Your text stays in this browser and is sent only to your inkhand API to be written. No fonts, no
-        machine learning: every letter is cut from a photo of real handwriting.
+      <footer className="border-t border-line/60">
+        <p className="mx-auto max-w-7xl px-4 py-5 text-xs leading-relaxed text-muted sm:px-6 lg:px-8">
+          Your text stays in this browser and is sent only to your inkhand API to be written. No fonts, no
+          machine learning: every letter is cut from a photo of real handwriting.
+        </p>
       </footer>
     </div>
   );

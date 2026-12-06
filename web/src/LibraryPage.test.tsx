@@ -90,7 +90,7 @@ describe("Library page", () => {
     expect(within(list()).getAllByRole("listitem")).toHaveLength(2);
 
     await user.type(screen.getByRole("searchbox", { name: "Find characters" }), "!ă");
-    const found = within(list()).getAllByRole("listitem").map((li) => li.querySelector(".font-serif")?.textContent);
+    const found = within(list()).getAllByRole("listitem").map((li) => li.querySelector("span")?.textContent);
     expect(found).toEqual(["!", "ă"]);
 
     await user.clear(screen.getByRole("searchbox"));

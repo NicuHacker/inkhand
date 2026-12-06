@@ -22,7 +22,7 @@ describe("Landing page", () => {
     const user = userEvent.setup();
     fakeApi();
     render(<App />);
-    await user.click(screen.getByRole("link", { name: "Start writing →" }));
+    await user.click(screen.getByRole("link", { name: "Start writing" }));
     expect(window.location.pathname).toBe("/write");
     expect(await screen.findByRole("textbox", { name: /Text to write by hand/ })).toBeInTheDocument();
     expect(document.title).toBe("Write · inkhand");
