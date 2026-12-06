@@ -99,8 +99,10 @@ call it and never the engine directly. `store.py` owns everything on disk under 
 - The extraction heuristics in `extract.py` (`_window`, the `DESCENDERS` and `MARKS` sets, cutting bridges between
   rows, ruled-line remnants) were tuned visually on the real sheet. If you change them, compare the glyph
   counts (currently 82 chars / 251 raw variants → 90 chars / 275 glyphs) and the contact sheet before and after.
-- **The guided reader** is checked on Nicu's real sheet with `scripts/check_guided.py` (65 of 72 groups;
-  the misses are letters written off the line). Run it after changing `guided.py` or `rules.py`, and keep
+- **The guided reader** is checked on Nicu's real sheet with `scripts/check_guided.py` (66 of 72 groups;
+  the misses are letters written off the line), and on a real guide page written in two columns with a
+  pale pen on a speckled desk: `inkhand read data/samples/guide_page1.jpg --page 1` (18 of 21 lines `ok`,
+  the rest `unsure`; look at `report.jpg`). Run both after changing `guided.py`, `rules.py` or `ink.py`, and keep
   `pytest tests/test_guided.py` green: those pages are drawn from the synthetic glyphs. It must stay
   deterministic: no probabilistic OpenCV calls (e.g. `HoughLinesP`).
 - Text and comments are in English. User-facing sample text is in Romanian, the writer's language.

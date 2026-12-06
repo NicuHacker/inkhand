@@ -70,6 +70,56 @@ def test_reading_is_deterministic(draw_page, tmp_path):
             assert (tmp_path / "a" / v["file"]).read_bytes() == (tmp_path / "b" / v["file"]).read_bytes(), ch
 
 
+def test_a_page_written_in_two_columns_is_read_column_by_column(draw_page, tmp_path):
+    meta = read_guided_sheet(draw_page(LINES, columns=2), 0, tmp_path, lines=LINES)
+    assert statuses(meta) == [OK] * len(LINES)
+    lines = meta["report"]["lines"]
+    half = len(LINES) // 2
+    assert max(line["box"][2] for line in lines[:half]) < min(line["box"][0] for line in lines[half:])
+    assert {ch: len(v) for ch, v in meta["glyphs"].items()} == {ch: 3 for ch in "".join(LINES)}
+
+
+def test_one_column_is_not_split_at_a_wide_gap_between_groups(draw_page, tmp_path):
+    page = draw_page(LINES)
+    meta = read_guided_sheet(page, 0, tmp_path, lines=LINES)
+    assert statuses(meta) == [OK] * len(LINES)
+    assert all(len(line["groups"]) == 2 for line in meta["report"]["lines"])
+
+
+def _on_a_desk(page: np.ndarray, spine: bool = True) -> np.ndarray:
+    """The page photographed on a speckled grey-blue desk, with the shadow of the spine beside it."""
+    rng = np.random.default_rng(7)
+    h, w = page.shape[:2]
+    desk = np.full((h + 400, w + 400, 3), (120, 110, 100), np.float32)
+    for _ in range(6000):                                       # light and dark speckles, like stone
+        y, x = int(rng.integers(0, h + 400)), int(rng.integers(0, w + 400))
+        cv2.ellipse(desk, (x, y), (int(rng.integers(3, 14)), int(rng.integers(1, 4))), float(rng.uniform(0, 180)),
+                    0, 360, (190, 195, 200) if rng.random() < 0.5 else (70, 65, 60), -1)
+    desk[200:200 + h, 200:200 + w] = page
+    if spine:
+        cv2.line(desk, (200 + w - 30, 220), (200 + w - 5, 180 + h), (90, 90, 90), 4)
+    return desk.astype(np.uint8)
+
+
+def test_the_desk_and_the_spine_around_the_page_are_not_read(draw_page, tmp_path):
+    meta = read_guided_sheet(_on_a_desk(draw_page(LINES, columns=2)), 0, tmp_path, lines=LINES)
+    assert statuses(meta) == [OK] * len(LINES)
+    assert meta["report"]["extra_lines"] == 0
+    assert {ch: len(v) for ch, v in meta["glyphs"].items()} == {ch: 3 for ch in "".join(LINES)}
+
+
+def test_a_pale_pen_still_gives_whole_letters(draw_page, tmp_path):
+    pale = (200, 140, 130)                                       # a light blue ballpoint (BGR)
+    meta = read_guided_sheet(draw_page(LINES, ink=pale), 0, tmp_path, lines=LINES)
+    assert statuses(meta) == [OK] * len(LINES)
+    dark = read_guided_sheet(draw_page(LINES), 0, tmp_path / "dark", lines=LINES)
+    for ch in "ABH":                                             # the same letters, about as much of them
+        for p, d in zip(meta["glyphs"][ch], dark["glyphs"][ch], strict=True):
+            pale_ink = np.count_nonzero(cv2.imread(str(tmp_path / p["file"]), cv2.IMREAD_GRAYSCALE) > 60)
+            dark_ink = np.count_nonzero(cv2.imread(str(tmp_path / "dark" / d["file"]), cv2.IMREAD_GRAYSCALE) > 60)
+            assert pale_ink > 0.7 * dark_ink, ch
+
+
 def test_unknown_guide_page_is_explained(tmp_path):
     with pytest.raises(ValueError, match="no page 9"):
         read_guided_sheet(np.zeros((10, 10, 3), np.uint8), 9, tmp_path)

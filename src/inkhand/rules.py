@@ -110,8 +110,10 @@ class Curve:
     missing lines are filled in between, above and below the ones that were found.
     """
 
-    def __init__(self, xs: np.ndarray, ys: np.ndarray):
+    def __init__(self, xs: np.ndarray, ys: np.ndarray, seen: np.ndarray | None = None):
         self.xs, self.ys = np.asarray(xs, float), np.asarray(ys, float)
+        #: Where the line was actually seen in the photo (per x sample); None for a line filled in.
+        self.seen = None if seen is None else np.asarray(seen, bool)
 
     def __call__(self, x):
         return np.interp(x, self.xs, self.ys)
@@ -186,7 +188,7 @@ def notebook_rule_curves(src: str | np.ndarray, ink: np.ndarray, spacing: float,
         # A three-point median removes a stray peak without flattening the line's bends.
         sm = filled.copy()
         sm[1:-1] = np.median(np.stack([filled[:-2], filled[1:-1], filled[2:]]), 0)
-        curves.append(Curve(centers, sm))
+        curves.append(Curve(centers, sm, seen=ok))
     curves.sort(key=lambda c: float(np.median(c.ys)))
     out: list[Curve] = []
     for c in curves:                                 # the same line traced twice

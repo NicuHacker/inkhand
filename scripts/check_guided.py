@@ -7,7 +7,7 @@ punctuation on the right of rows 15-18 is painted out first (the layout lists on
     python scripts/check_guided.py            # needs data/samples/alphabet_sheet.jpg (private)
 
 Prints one row per line and the number of groups that land where the layout puts them, and writes
-out/guided_check.jpg with every group outlined. 65 of 72 at the time of writing; the misses are
+out/guided_check.jpg with every group outlined. 66 of 72 at the time of writing; the misses are
 letters written off the ruled line (yyy, ăăă, nnn) and an F touching the G below it.
 """
 from __future__ import annotations

@@ -42,16 +42,20 @@ def draw_page(lib_dir):
     """
     meta = json.loads((lib_dir / "lib.json").read_text(encoding="utf-8"))
 
-    def draw(lines, sp=60, rules=True, width=1400):
-        h = int(sp * (len(lines) + 5))
+    def draw(lines, sp=60, rules=True, width=1400, columns=1, ink=INK):
+        """`columns=2` writes the first half of the lines on the left, the rest on the right."""
+        per = -(-len(lines) // columns)
+        h = int(sp * (per + 5))
         page = np.full((h, width, 3), 246, np.float32)
         if rules:
             for k in range(1, h // sp):
                 cv2.line(page, (0, k * sp), (width, k * sp), (228, 196, 160), 2)
             cv2.line(page, (int(0.1 * width), 0), (int(0.1 * width), h), (150, 130, 230), 2)
         scale = sp / meta["source_line_spacing"] * 0.8
+        ink = np.asarray(ink, np.float32)
         for i, line in enumerate(lines):
-            base, x = (i + 2) * sp, int(0.15 * width)
+            col, row = divmod(i, per)
+            base, x = (row + 2) * sp, int((0.15 + 0.45 * col) * width)
             for ch in line:
                 for v in range(3):
                     g = meta["glyphs"].get(ch, meta["glyphs"]["o"])[v]
@@ -60,7 +64,7 @@ def draw_page(lib_dir):
                     top = int(base - g["baseline"] * scale)
                     gh, gw = a.shape
                     region = page[top:top + gh, x:x + gw]
-                    region[:] = region * (1 - a[..., None]) + INK * a[..., None]
+                    region[:] = region * (1 - a[..., None]) + ink * a[..., None]
                     x += gw + int(0.12 * sp)
                 x += int(0.9 * sp)
         return page.astype(np.uint8)
