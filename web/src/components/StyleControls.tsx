@@ -19,7 +19,7 @@ export function StyleControls({ style, onChange }: { style: Style; onChange: (pa
     }>
       <div className="space-y-5">
         <fieldset>
-          <legend className="mb-1.5 text-xs font-medium text-muted">Ink</legend>
+          <legend className="mb-2 text-[13px] text-muted">Ink</legend>
           <div className="flex flex-wrap items-center gap-2">
             {INKS.map((ink) => (
               <label key={ink.value} title={ink.name} className="relative">
@@ -60,15 +60,15 @@ export function StyleControls({ style, onChange }: { style: Style; onChange: (pa
         </div>
 
         <div>
-          <label htmlFor={seedId} className="mb-1.5 block text-xs font-medium text-muted">Variation</label>
+          <label htmlFor={seedId} className="mb-2 block text-[13px] text-muted">Variation</label>
           <div className="flex items-center gap-2">
             <input id={seedId} type="number" min={0} value={style.seed} inputMode="numeric"
                    onChange={(e) => {
                      const seed = Math.trunc(Number(e.target.value));
                      if (Number.isFinite(seed) && seed >= 0) onChange({ seed });
                    }}
-                   className="w-28 rounded-lg border border-line bg-panel px-2 py-1 text-sm tabular-nums text-fg
-                              focus:border-accent focus:outline-none" />
+                   className="w-28 rounded-lg bg-fill px-2 py-1 text-sm tabular-nums text-fg
+                              focus:bg-panel focus:outline-none focus:ring-3 focus:ring-accent/40" />
             <Button onClick={() => onChange({ seed: randomSeed() })}>
               <ShuffleIcon /> New variation
             </Button>

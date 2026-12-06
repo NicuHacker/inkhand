@@ -36,7 +36,7 @@ export function UploadCard({ maxMb, ttlDays, busy, error, onFile }: {
           onDrop={onDrop}
           className={`flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed
                       px-6 py-12 text-center transition
-                      ${over ? "border-accent bg-accent-soft" : "border-line bg-desk/40 hover:bg-desk/70"}
+                      ${over ? "border-accent bg-accent-soft" : "border-line bg-fill/50 hover:bg-fill"}
                       ${busy ? "pointer-events-none opacity-70" : ""}`}
         >
           {busy ? (

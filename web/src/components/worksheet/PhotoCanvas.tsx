@@ -110,7 +110,7 @@ export function PhotoCanvas({ ws, photoUrl, layout, tool, dispatch, setTool }: {
       onClick={onClick}
       onPointerMove={onPointerMove}
       onPointerLeave={() => setHover(null)}
-      className={`relative select-none overflow-hidden rounded-md bg-white shadow-[0_12px_32px_-8px_rgba(60,40,10,0.28)]
+      className={`relative select-none overflow-hidden rounded-lg bg-white shadow-md
                   ${picking ? "" : "cursor-crosshair"}`}
       style={{ aspectRatio: `${W} / ${H}` }}
     >

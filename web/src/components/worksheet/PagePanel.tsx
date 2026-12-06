@@ -62,7 +62,7 @@ export function PagePanel({ ws, layout, tool, dispatch, setTool }: {
           {layout.frames.length > 0 && (
             <ul className="mt-2 space-y-2">
               {layout.frames.map((f) => (
-                <li key={f.id} className="rounded-lg border border-line px-3 py-2">
+                <li key={f.id} className="rounded-xl bg-fill px-3 py-2.5">
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-fg">{f.name}</span>
                     <span className="text-xs text-muted">{f.quad.length}/4 corners</span>
@@ -85,8 +85,8 @@ export function PagePanel({ ws, layout, tool, dispatch, setTool }: {
             </ul>
           )}
           <label htmlFor={fileId}
-                 className={`mt-2 inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-line bg-panel px-3
-                             py-1.5 text-sm font-medium text-fg hover:bg-desk/70 ${uploading ? "pointer-events-none opacity-60" : ""}`}>
+                 className={`mt-2 inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-fill px-3
+                             py-1.5 text-sm font-medium text-fg hover:bg-fill/70 ${uploading ? "pointer-events-none opacity-60" : ""}`}>
             {uploading ? <><Spinner /> Uploading…</> : "Add a picture…"}
           </label>
           <input id={fileId} type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" disabled={uploading}

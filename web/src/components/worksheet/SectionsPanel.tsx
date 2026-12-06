@@ -31,7 +31,7 @@ export function SectionsPanel({ layout, detected, dispatch, onDrawLine }: {
           const color = sectionColor(n);
           const paras = paragraphs(s.text);
           return (
-            <li key={s.id} className={`rounded-lg border bg-panel ${active ? "border-accent shadow-sm" : "border-line"}`}
+            <li key={s.id} className={`rounded-xl border bg-panel ${active ? "border-accent" : "border-line"}`}
                 style={{ borderLeft: `4px solid ${color}` }}>
               <div className="flex items-center justify-between gap-2 px-3 py-2">
                 <button type="button" onClick={() => dispatch({ type: "setActive", id: s.id })}
@@ -49,21 +49,21 @@ export function SectionsPanel({ layout, detected, dispatch, onDrawLine }: {
               {active && (
                 <div className="space-y-3 border-t border-line px-3 pb-3 pt-2.5">
                   <div>
-                    <label htmlFor={textId} className="mb-1 block text-xs font-medium text-muted">Text</label>
+                    <label htmlFor={textId} className="mb-1.5 block text-[13px] text-muted">Text</label>
                     <textarea id={textId} rows={4} value={s.text} placeholder="One paragraph per line"
                               onChange={(e) => dispatch({ type: "updateSection", id: s.id, patch: { text: e.target.value } })}
-                              className="block w-full resize-y rounded-lg border border-line bg-panel px-2.5 py-1.5 text-sm
-                                         text-fg placeholder:text-muted/70 focus:border-accent focus:outline-none" />
+                              className="block w-full resize-y rounded-lg bg-fill px-2.5 py-1.5 text-sm
+                                         text-fg placeholder:text-muted focus:bg-panel focus:outline-none focus:ring-3 focus:ring-accent/40" />
                   </div>
 
                   <div>
-                    <p className="mb-1 text-xs font-medium text-muted">Lines</p>
+                    <p className="mb-1.5 text-[13px] text-muted">Lines</p>
                     {s.lines.length === 0 ? (
                       <p className="text-xs text-muted">None yet: click lines on the photo.</p>
                     ) : (
                       <ul className="flex flex-wrap gap-1.5">
                         {s.lines.map((ref) => (
-                          <li key={ref} className="flex items-center gap-1 rounded-full bg-desk px-2 py-0.5 text-xs text-fg">
+                          <li key={ref} className="flex items-center gap-1 rounded-full bg-fill px-2 py-0.5 text-xs text-fg">
                             {lineName(ref, layout)}
                             <button type="button" aria-label={`Take ${lineName(ref, layout)} out of section ${n + 1}`}
                                     className="text-muted hover:text-fg"
@@ -78,7 +78,7 @@ export function SectionsPanel({ layout, detected, dispatch, onDrawLine }: {
                     <div className="mt-2 flex flex-wrap items-center gap-2">
                       <label htmlFor={addId} className="sr-only">Add a detected line</label>
                       <select id={addId} value="" onChange={(e) => e.target.value && dispatch({ type: "toggleLine", ref: e.target.value })}
-                              className="rounded-lg border border-line bg-panel px-2 py-1 text-xs text-fg">
+                              className="rounded-lg bg-fill px-2 py-1 text-xs text-fg">
                         <option value="">Add a line…</option>
                         {detected.map((l) => {
                           const ref = detectedRef(l.index);

@@ -32,7 +32,7 @@ function ToolHint({ tool, sectionNo, frameName, pageCorners, frameCorners, onCan
         ? `Click the four corners of the paper (${pageCorners} of 4).`
         : `Click the four corners of the frame for ${frameName} (${frameCorners} of 4).`;
   return (
-    <div role="status" className="mb-2 flex min-h-9 items-center justify-between gap-3 rounded-lg bg-panel px-3 py-1.5 text-sm text-fg shadow-sm">
+    <div role="status" className="mb-2 flex min-h-9 items-center justify-between gap-3 rounded-xl bg-panel px-3.5 py-2 text-sm text-fg shadow-sm">
       <span>{text}</span>
       {tool.kind !== "lines" && <Button variant="ghost" className="!py-0.5" onClick={onCancel}>Cancel (Esc)</Button>}
     </div>
@@ -109,14 +109,15 @@ export function WorksheetEditor({ ws, library, initial, onStartOver, onRemove }:
 
   return (
     <div className="grid items-start gap-6 lg:grid-cols-[1fr_minmax(340px,400px)]">
-      <section aria-label="Worksheet" className="min-w-0 lg:sticky lg:top-6">
+      <section aria-label="Worksheet" className="min-w-0 lg:sticky lg:top-20">
         <div className="mx-auto" style={{ width: `min(100%, calc((100dvh - 12rem) * ${aspect}))` }}>
-          <div className="mb-2 flex items-center gap-1 text-sm" role="tablist" aria-label="View">
+          <div className="mb-3 inline-flex items-center rounded-lg bg-fill p-0.5 text-[13px] font-medium" role="tablist" aria-label="View">
             {(["page", "written"] as const).map((v) => (
               <button key={v} type="button" role="tab" aria-selected={view === v}
                       disabled={v === "written" && !result} onClick={() => setView(v)}
-                      className={`rounded-md px-3 py-1 transition disabled:cursor-not-allowed disabled:opacity-40
-                                  ${view === v ? "bg-panel text-fg shadow-sm" : "text-muted hover:text-fg"}`}>
+                      className={`rounded-md px-3.5 py-1 text-fg transition-[background-color,box-shadow] duration-200
+                                  disabled:cursor-not-allowed disabled:opacity-40 ${view === v
+                                  ? "bg-segment shadow-[0_3px_8px_rgb(0_0_0/0.12),0_3px_1px_rgb(0_0_0/0.04)]" : ""}`}>
                 {v === "page" ? "Your page" : "Written"}
                 {v === "written" && stale && <span className="ml-1.5 text-xs text-warn">(out of date)</span>}
               </button>
@@ -125,7 +126,7 @@ export function WorksheetEditor({ ws, library, initial, onStartOver, onRemove }:
 
           {view === "written" && result ? (
             <img src={result.url} alt="Your page with the handwriting written on it"
-                 className="w-full rounded-md bg-white shadow-[0_12px_32px_-8px_rgba(60,40,10,0.28)]" />
+                 className="w-full rounded-lg bg-white shadow-md" />
           ) : (
             <>
               <ToolHint tool={tool} sectionNo={activeNo} frameName={frame?.name ?? "the picture"}
