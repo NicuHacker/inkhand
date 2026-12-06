@@ -4,7 +4,7 @@ Steps:
   1. drop broken variants (width far from the character's median, or listed in `skip_variants`);
   2. clean loose ink crumbs that were cropped together with a letter;
   3. build characters that were missing on the sheet from the writer's own strokes:
-     the comma is lifted from under Ț/ț, Ș/ș = S/s + that comma, `:` and `;` are
+     the comma is lifted from under Ț/ț, Ș/ș = S/s + that comma (when not written), `:` and `;` are
      stacked real dots/commas, Romanian quotes „ ” come from the writer's `"`.
 
 Output: `<out>/lib.json` + `<out>/glyphs/*.png`.
@@ -113,10 +113,12 @@ def build_library(raw_dir: str | Path, out_dir: str | Path, skip: list | None = 
             commas.append(c)
             put(",", np.pad(c, 3), 3 - 0.02 * sp)
 
-    # 3) Ș ș = S s + comma
+    # 3) Ș ș = S s + comma, unless the sheet has them written out (a guided page does)
     rng = np.random.default_rng(seed)
     if commas:
         for base, tgt in (("S", "Ș"), ("s", "ș")):
+            if len(lib.get(tgt, [])) >= 2:
+                continue
             for g in src.get(base, []):
                 img, bl = load(g)
                 c = commas[rng.integers(len(commas))]

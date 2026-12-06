@@ -2,6 +2,8 @@
 
   inkhand template  sheet.pdf                 printable sample sheet (+ sheet.layout.json)
   inkhand extract   photo.jpg layout.json     cut glyphs from a photographed alphabet sheet
+  inkhand guide                               what to write on each page of a guided sheet
+  inkhand read      photo.jpg --page 1        cut glyphs from a guided page (no layout file needed)
   inkhand build                               clean glyphs and synthesise missing characters
   inkhand write     text.txt out.pdf          render text as handwritten pages
   inkhand lines     worksheet.jpg             show the printed lines detected on a worksheet photo
@@ -42,10 +44,47 @@ def cmd_extract(a):
         print("not found:", " ".join(meta["missing"]))
 
 
+def cmd_guide(a):
+    from .guided import GUIDE, VARIANTS
+    print(f"Write on lined paper, one line of the guide per ruled line. Write each character {VARIANTS} times,")
+    print("then leave a clear gap before the next group. Blue or black pen.\n")
+    for page, lines in GUIDE.items():
+        print(f"Page {page}")
+        for line in lines:
+            print("   " + "   ".join(ch * VARIANTS for ch in line))
+        print()
+
+
+def cmd_read(a):
+    import cv2
+
+    from .guided import draw_report, read_guided_sheet
+    meta = read_guided_sheet(a.photo, a.page, a.out)
+    for line in meta["report"]["lines"]:
+        groups = " ".join(f"{g['char']}x{g['variants']}" for g in line["groups"])
+        print(f"  {line['status']:8s} {line['chars']:8s} {groups}")
+    for w in meta["report"]["warnings"]:
+        print("note:", w)
+    n = sum(len(v) for v in meta["glyphs"].values())
+    overlay = Path(a.out) / "report.jpg"
+    cv2.imwrite(str(overlay), draw_report(a.photo, meta["report"]))
+    print(f"{len(meta['glyphs'])} characters, {n} glyph variants -> {a.out}  (check {overlay})")
+
+
 def cmd_build(a):
+    import tempfile
+
+    from .extract import merge_raw
     from .library import build_library
     skip = json.load(open(a.layout, encoding="utf-8")).get("skip_variants", []) if a.layout else []
-    lib = build_library(a.raw, a.lib, skip=skip)
+    raws = a.raw or [str(DEFAULT_DATA / "raw")]
+    with tempfile.TemporaryDirectory() as tmp:
+        if len(raws) > 1:                      # several sheets: merge them first (the first keeps its indices)
+            merge_raw([(r, []) for r in raws], tmp)
+            raw = tmp
+        else:
+            raw = raws[0]
+        lib = build_library(raw, a.lib, skip=skip)
     n = sum(len(v) for v in lib["glyphs"].values())
     print(f"{len(lib['glyphs'])} characters, {n} glyphs -> {a.lib}")
     if lib["missing"]:
@@ -103,8 +142,18 @@ def main(argv=None):
     s.add_argument("--out", default=str(DEFAULT_DATA / "raw"))
     s.set_defaults(fn=cmd_extract)
 
+    s = sub.add_parser("guide", help="what to write on each page of a guided sheet")
+    s.set_defaults(fn=cmd_guide)
+
+    s = sub.add_parser("read", help="cut glyphs out of a photographed guided page")
+    s.add_argument("photo")
+    s.add_argument("--page", type=int, required=True, help="which page of the guide the photo shows")
+    s.add_argument("--out", default=str(DEFAULT_DATA / "raw_guided"))
+    s.set_defaults(fn=cmd_read)
+
     s = sub.add_parser("build", help="clean glyphs and build the final library")
-    s.add_argument("--raw", default=str(DEFAULT_DATA / "raw"))
+    s.add_argument("--raw", action="append", help="raw glyph folder; repeat to merge several sheets "
+                                                  "(default data/raw)")
     s.add_argument("--layout", help="layout file (for its skip_variants list)")
     s.set_defaults(fn=cmd_build)
 

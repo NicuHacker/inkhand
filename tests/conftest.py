@@ -28,3 +28,40 @@ def lib_dir(tmp_path_factory):
             meta["glyphs"].setdefault(ch, []).append({"file": fn, "baseline": float(75 - ys.min()), "sp": SP})
     json.dump(meta, open(d / "lib.json", "w", encoding="utf-8"), ensure_ascii=False)
     return d
+
+
+INK = np.array((150, 70, 35), np.float32)                 # blue ballpoint (BGR)
+
+
+@pytest.fixture(scope="session")
+def draw_page(lib_dir):
+    """Draw a guided page: `lines` written on a ruled notebook page with a pink margin line.
+
+    Each character is written 3 times with a gap after each group. Characters the synthetic set
+    lacks (Ă, Ș...) are drawn with another glyph: the reader goes by position, not by shape.
+    """
+    meta = json.loads((lib_dir / "lib.json").read_text(encoding="utf-8"))
+
+    def draw(lines, sp=60, rules=True, width=1400):
+        h = int(sp * (len(lines) + 5))
+        page = np.full((h, width, 3), 246, np.float32)
+        if rules:
+            for k in range(1, h // sp):
+                cv2.line(page, (0, k * sp), (width, k * sp), (228, 196, 160), 2)
+            cv2.line(page, (int(0.1 * width), 0), (int(0.1 * width), h), (150, 130, 230), 2)
+        scale = sp / meta["source_line_spacing"] * 0.8
+        for i, line in enumerate(lines):
+            base, x = (i + 2) * sp, int(0.15 * width)
+            for ch in line:
+                for v in range(3):
+                    g = meta["glyphs"].get(ch, meta["glyphs"]["o"])[v]
+                    a = cv2.imread(str(lib_dir / g["file"]), cv2.IMREAD_GRAYSCALE).astype(np.float32) / 255
+                    a = cv2.resize(a, None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA)
+                    top = int(base - g["baseline"] * scale)
+                    gh, gw = a.shape
+                    region = page[top:top + gh, x:x + gw]
+                    region[:] = region * (1 - a[..., None]) + INK * a[..., None]
+                    x += gw + int(0.12 * sp)
+                x += int(0.9 * sp)
+        return page.astype(np.uint8)
+    return draw
