@@ -19,6 +19,7 @@ text straight onto the lines of a photographed worksheet.
 |---|---|
 | **Ink extraction** | The photo is divided by an estimate of the bare paper, which flattens the lighting. Ink is what stays dark in the green and red channels, so light-blue notebook rules disappear without a separate step. The mask is kept soft, so the pen's pressure variation survives. |
 | **Line finding** | The notebook's ruled lines are fitted as low-order curves across vertical strips, so a page that bends on the desk is still followed. Printed answer lines on worksheets are found with morphology. |
+| **Guided pages** | Without any layout file: the writer follows a two-page guide on ordinary lined paper (each character three times, one pair per line). The photo is scaled to a standard line spacing, and every ruled line is traced strip by strip, so pages that bend near the spine still work. Each piece of ink goes to the line it sits on, with accents and the commas under Ș/Ț kept with their letters. A small dynamic programme splits each line into groups of three at its widest gaps. Lines that don't split cleanly are reported for checking instead of being guessed. |
 | **Glyph segmentation** | Connected components are assigned to character groups using a layout file. Bridges between rows (an F's stem touching the G below) are cut, and ink is split into variants by component, or by projection valleys when letters touch. Baselines come from the ruled line for descenders and from the glyph itself for everything else. |
 | **Library building** | Broken variants are dropped and loose ink crumbs removed. Characters missing from the sheet are built from the writer's own strokes: the comma under `Ț` becomes `,`, `Ș`/`ș` are made from `S`/`s` plus that comma, and `:` `;` `„` `”` come from real dots, commas and quotes. |
 | **Rendering** | Each letter is a randomly chosen variant (never the same twice in a row), with jitter in size, rotation, slant, pressure and baseline. Each line drifts slightly, and words are spaced unevenly. Ink is laid down like a ballpoint, with a slight bleed, uneven deposit and lighter thin strokes. |
@@ -43,6 +44,12 @@ inkhand extract data/samples/alphabet_sheet.jpg layouts/nicu_alphabet_sheet.json
 
 # 3. Clean them and build the missing characters
 inkhand build --layout layouts/nicu_alphabet_sheet.json
+
+# Or, with no layout file: follow the guide on any lined paper, one photo per page
+inkhand guide
+inkhand read page1.jpg --page 1 --out data/raw_guided/1    # also writes report.jpg to check
+inkhand read page2.jpg --page 2 --out data/raw_guided/2
+inkhand build --raw data/raw_guided/1 --raw data/raw_guided/2
 
 # 4. Write
 inkhand write examples/sample.txt out/page.pdf            # ruled A4, blue ballpoint
@@ -107,7 +114,8 @@ curl -X POST http://127.0.0.1:8000/api/render -H "Content-Type: application/json
 | Endpoint | What it does |
 |---|---|
 | `POST /api/render` | text + style → PNG/JPEG page or multi-page PDF (`X-Page-Count`, `X-Missing-Chars` headers) |
-| `POST /api/samples`, `POST /api/libraries`, `GET /api/jobs/{id}` | upload an alphabet sheet, build a library in the background, follow its progress |
+| `POST /api/samples`, `POST /api/libraries`, `GET /api/jobs/{id}` | upload sheets, build a library from one or several of them in the background, follow its progress |
+| `GET /api/guide` | what to write on each page of the guide; build with `layout_id: "guide-1"` etc., and `GET /api/libraries/{id}` reports every line |
 | `GET /api/libraries/{id}/glyphs`, `PATCH …/glyphs/{variant}` | every variant of every character; switch variants on or off (`…/{variant}.png?ink=rrggbb` for a coloured glyph) |
 | `POST /api/worksheets`, `…/pictures`, `…/fill` | upload a worksheet page (lines are detected), add pictures, write on chosen lines |
 
