@@ -1,4 +1,4 @@
-"""Libraries: the demo library, variant toggles, and building a library from an uploaded sheet."""
+"""Libraries: the demo library, variant toggles, and building a library from uploaded sheets."""
 import hashlib
 import shutil
 
@@ -69,11 +69,12 @@ def test_demo_is_read_only_unless_enabled(make_client):
 
 
 def test_build_job_lifecycle(client, lib_dir, monkeypatch):
-    def fake_build(photo, layout, workdir, report):
-        assert photo.shape == (600, 900, 3) and layout["_comment"] == "test layout"
+    def fake_build(sheets, workdir, report):
+        (photo, layout), = sheets
+        assert photo().shape == (600, 900, 3) and layout["_comment"] == "test layout"
         report("pretending", 0.5)
         shutil.copytree(lib_dir, workdir / "lib")
-        return {"char_count": 76, "glyph_count": 228, "missing": []}
+        return {"char_count": 76, "glyph_count": 228, "missing": [], "sheets": [None]}
     monkeypatch.setattr(engine, "build", fake_build)
 
     sid = upload(client, "/api/samples", png_bytes(worksheet_image())).json()["sample_id"]
@@ -93,7 +94,7 @@ def test_build_job_lifecycle(client, lib_dir, monkeypatch):
 
 
 def test_failed_build_is_reported_in_words(client, monkeypatch):
-    def broken(photo, layout, workdir, report):
+    def broken(sheets, workdir, report):
         raise ValueError("No handwriting was found where the layout expects it.")
     monkeypatch.setattr(engine, "build", broken)
     sid = upload(client, "/api/samples", png_bytes(worksheet_image())).json()["sample_id"]
@@ -106,7 +107,7 @@ def test_failed_build_is_reported_in_words(client, monkeypatch):
 
 
 def test_unexpected_errors_stay_generic(client, monkeypatch):
-    def crash(photo, layout, workdir, report):
+    def crash(sheets, workdir, report):
         raise RuntimeError(f"secret internal path {workdir}")
     monkeypatch.setattr(engine, "build", crash)
     sid = upload(client, "/api/samples", png_bytes(worksheet_image())).json()["sample_id"]
@@ -124,3 +125,62 @@ def test_build_needs_a_real_sample_and_layout(client):
 
 def test_unknown_job(client):
     assert client.get("/api/jobs/" + "a" * 32).status_code == 404
+
+
+def test_a_library_from_guide_pages(client, draw_page):
+    """The real engine, end to end: two photographed guide pages become one library."""
+    guide = client.get("/api/guide").json()
+    assert guide["variants"] == 3 and [p["layout_id"] for p in guide["pages"]] == ["guide-1", "guide-2"]
+    sheets = []
+    for page in guide["pages"]:
+        r = upload(client, "/api/samples", png_bytes(draw_page(page["lines"])))
+        assert r.status_code == 201
+        sheets.append({"sample_id": r.json()["sample_id"], "layout_id": page["layout_id"]})
+    r = client.post("/api/libraries", json={"sheets": sheets})
+    assert r.status_code == 202
+    job = wait_for_job(client, r.json()["job_id"], timeout=60)
+    assert job["state"] == "done", job["message"]
+
+    lib = client.get(f"/api/libraries/{r.json()['library_id']}").json()
+    # The synthetic Ț has no comma under it to lift, so only the comma family can be missing.
+    assert lib["status"] == "ready" and set(lib["missing"]) <= set(",;:")
+    assert [s["layout_id"] for s in lib["sheets"]] == ["guide-1", "guide-2"]
+    for sheet, page in zip(lib["sheets"], guide["pages"], strict=True):
+        assert [line["chars"] for line in sheet["lines"]] == page["lines"]
+        assert {line["status"] for line in sheet["lines"]} <= {"ok", "unsure"}
+        assert all(g["variants"] == 3 for line in sheet["lines"] for g in line["groups"])
+    render = client.post("/api/render", json={"library_id": lib["id"], "text": "Șir de țări", "style": {"dpi": 50}})
+    assert render.status_code == 200
+
+
+def test_several_sheets_reach_the_engine_in_order(client, monkeypatch, lib_dir):
+    seen = []
+
+    def fake_build(sheets, workdir, report):
+        seen.extend(layout.get("guided_page") for _, layout in sheets)
+        shutil.copytree(lib_dir, workdir / "lib")
+        return {"char_count": 76, "glyph_count": 228, "missing": [], "sheets": [
+            {"lines": [{"chars": "Aa", "status": "ok", "box": [1, 2, 3, 4],
+                        "groups": [{"char": "A", "box": [1, 2, 3, 4], "variants": 3}]}], "warnings": []},
+            None]}
+    monkeypatch.setattr(engine, "build", fake_build)
+    a, b = (upload(client, "/api/samples", png_bytes(worksheet_image())).json()["sample_id"] for _ in range(2))
+    r = client.post("/api/libraries", json={"sheets": [{"sample_id": a, "layout_id": "guide-2"},
+                                                       {"sample_id": b, "layout_id": "test_sheet"}]})
+    assert wait_for_job(client, r.json()["job_id"])["state"] == "done"
+    assert seen == [2, None]
+    sheets = client.get(f"/api/libraries/{r.json()['library_id']}").json()["sheets"]
+    assert sheets[0]["lines"][0]["groups"][0]["char"] == "A"
+    assert sheets[1] == {"sample_id": b, "layout_id": "test_sheet", "lines": [], "warnings": []}
+
+
+def test_build_request_takes_one_form(client):
+    sid = upload(client, "/api/samples", png_bytes(worksheet_image())).json()["sample_id"]
+    one = {"sample_id": sid, "layout_id": "test_sheet"}
+    assert client.post("/api/libraries", json={}).status_code == 422
+    assert client.post("/api/libraries", json={"sample_id": sid}).status_code == 422
+    assert client.post("/api/libraries", json={**one, "sheets": [one]}).status_code == 422
+    assert client.post("/api/libraries", json={"sheets": []}).status_code == 422
+    assert client.post("/api/libraries", json={"sheets": [one] * 7}).status_code == 422
+    assert client.post("/api/libraries", json={"sheets": [{**one, "layout_id": "guide-9"}]}).status_code == 404
+    assert client.post("/api/libraries", json={"sheets": [{**one, "layout_id": "guide-01x"}]}).status_code == 404

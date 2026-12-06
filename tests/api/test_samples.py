@@ -53,8 +53,10 @@ def test_items_expire(settings, lib_dir):
 
 
 def test_layouts(client):
-    assert client.get("/api/layouts").json() == [
-        {"id": "test_sheet", "description": "test layout", "image_size": [800, 600]}]
+    layouts = client.get("/api/layouts").json()
+    assert layouts[0] == {"id": "test_sheet", "description": "test layout", "image_size": [800, 600]}
+    assert [layout["id"] for layout in layouts[1:]] == ["guide-1", "guide-2"]
+    assert all("guide" in layout["description"] and layout["image_size"] is None for layout in layouts[1:])
 
 
 def test_health_config_and_privacy_headers(client):

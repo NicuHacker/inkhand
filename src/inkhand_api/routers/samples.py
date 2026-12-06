@@ -7,7 +7,8 @@ import re
 from fastapi import APIRouter, HTTPException, Query, UploadFile
 from fastapi.responses import Response
 
-from ..schemas import LayoutOut, SampleOut
+from .. import engine
+from ..schemas import GuideOut, LayoutOut, SampleOut
 from ..uploads import image_response, read_image, save_image
 from . import Ctx
 
@@ -43,6 +44,9 @@ def delete_sample(ctx: Ctx, sample_id: str) -> None:
 
 
 def load_layout(ctx, layout_id: str) -> dict:
+    guided = engine.guided_layout(layout_id)
+    if guided is not None:
+        return guided
     path = ctx.settings.layouts_dir / f"{layout_id}.json"
     if not LAYOUT_ID.match(layout_id) or not path.is_file():
         raise HTTPException(404, f"Unknown layout: {layout_id}")
@@ -51,7 +55,8 @@ def load_layout(ctx, layout_id: str) -> dict:
 
 @router.get("/layouts")
 def list_layouts(ctx: Ctx) -> list[LayoutOut]:
-    """Built-in layouts. A layout matches one way of filling in an alphabet sheet."""
+    """Built-in layouts. A layout matches one way of filling in an alphabet sheet; `guide-<page>` reads a
+    page of the writing guide (see /api/guide) on any lined paper."""
     out = []
     for path in sorted(ctx.settings.layouts_dir.glob("*.json")):
         if not LAYOUT_ID.match(path.stem):
@@ -59,4 +64,12 @@ def list_layouts(ctx: Ctx) -> list[LayoutOut]:
         layout = json.loads(path.read_text(encoding="utf-8"))
         out.append(LayoutOut(id=path.stem, description=layout.get("_comment", ""),
                              image_size=layout.get("image_size")))
+    for page in engine.guide()["pages"]:
+        out.append(LayoutOut(id=page["layout_id"], description=engine.guided_layout(page["layout_id"])["_comment"]))
     return out
+
+
+@router.get("/guide")
+def get_guide() -> GuideOut:
+    """What to write, page by page and line by line, so a photo can be read without a layout file."""
+    return GuideOut(**engine.guide())
