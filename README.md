@@ -72,7 +72,11 @@ corners of any frames to paste a picture into, and the corners of the page for f
 A front page explains the project with a drag-to-compare slider (real handwriting vs. inkhand). Behind
 it, **Write**: type, and watch it appear in your handwriting, with ink, paper, size and spacing controls and
 PNG / JPG / PDF export, or written straight onto a photo of a blank sheet of your own paper (the sheet
-is found on the table and the writing follows its angle and lighting). A Library page shows every glyph variant and lets you switch off the ones that
+is found on the table and the writing follows its angle and lighting). **From Photo** reads the text in
+a photo (a printed task, a page of a book) into the editor: the reading happens in your browser with
+[Tesseract.js](https://github.com/naptha/tesseract.js) (Romanian and English), served from the site
+itself, so the photo never leaves the page. That reader is a neural network; the handwriting itself
+still uses no machine learning. A Library page shows every glyph variant and lets you switch off the ones that
 came out badly. A Worksheet page does worksheet mode in the browser: upload a page photo, click the
 printed lines and type, set the page corners, glue pictures into frames, and download a photo, a scan
 or an A4 page. No job file needed.
