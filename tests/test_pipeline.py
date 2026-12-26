@@ -5,6 +5,7 @@ import numpy as np
 from inkhand import Hand, PageStyle, render_pages, render_text
 from inkhand.hand import transform
 from inkhand.ink import ink_mask
+from inkhand.paper import find_sheet, write_on_sheet
 from inkhand.rules import PrintedLine, printed_lines
 from inkhand.worksheet import fill_page, fit_on_lines, paste_in_quad
 
@@ -26,6 +27,14 @@ def test_transform_keeps_baseline_with_identity():
     out, bl = transform(img, 30, 1.0, 0.0, 0.0)
     ys = np.nonzero(out > 0.5)[0]
     assert abs(ys.max() + 1 - bl) <= 1.5
+
+
+def test_transform_keeps_a_dash_that_floats_above_the_baseline():
+    dash = np.zeros((12, 26), np.float32)       # like a real "-": short, and 18 px above its baseline
+    dash[4:8, 2:24] = 1
+    for scale in (0.7, 1.0, 1.5):
+        out, bl = transform(dash, 30, scale, 1.2, 0.03)
+        assert out.shape[1] >= 20 * scale and bl > out.shape[0]     # whole dash kept, still above the baseline
 
 
 def test_render_text_produces_ink(lib_dir, tmp_path):
@@ -116,3 +125,47 @@ def test_fill_page_writes_on_explicit_lines(lib_dir):
     page = fill_page(photo, Hand(lib_dir), sections, np.random.default_rng(2), up=1, page_quad=quad)
     assert page.photo.shape == photo.shape and page.photo.mean() < photo.mean()     # ink went down
     assert page.flat is not None and page.a4.size == (2480, 3508)
+
+
+def _sheet_on_a_desk(quad):
+    """A light sheet lying askew on a dark, noisy desk, lit unevenly."""
+    rng = np.random.default_rng(1)
+    img = np.full((1000, 760, 3), (40, 60, 90), np.uint8)
+    img = cv2.add(img, rng.integers(0, 25, img.shape, dtype=np.uint8))
+    cv2.fillConvexPoly(img, np.int32(quad), (235, 238, 240))
+    return (img * np.linspace(1.0, 0.8, img.shape[1])[None, :, None]).astype(np.uint8)
+
+
+SHEET = [[90, 60], [680, 85], [660, 940], [70, 915]]
+
+
+def test_find_sheet_finds_the_corners_of_a_sheet_on_a_desk():
+    q = find_sheet(_sheet_on_a_desk(SHEET))
+    assert q is not None and np.abs(np.array(q) - SHEET).max() <= 4
+
+
+def test_find_sheet_gives_up_when_the_paper_fills_the_photo():
+    assert find_sheet(np.full((800, 600, 3), 235, np.uint8)) is None
+
+
+def test_write_on_sheet_keeps_the_ink_inside_the_sheet(lib_dir):
+    photo = _sheet_on_a_desk(SHEET)
+    out, size = write_on_sheet(photo, Hand(lib_dir), "Scris pe foaie.\nAl doilea rand.", SHEET,
+                               np.random.default_rng(3), line_mm=9)
+    ink = np.abs(out.astype(int) - photo.astype(int)).sum(2) > 30
+    assert out.shape == photo.shape and ink.sum() > 300 and size == 0.95
+    outside = np.ones(photo.shape[:2], np.uint8)
+    cv2.fillConvexPoly(outside, np.int32(SHEET), 0)
+    assert not (ink & (outside > 0)).any()
+
+
+def test_write_on_sheet_shrinks_the_writing_then_says_when_it_cannot_fit(lib_dir):
+    hand, photo, sizes = Hand(lib_dir), _sheet_on_a_desk(SHEET), []
+    for n in range(10, 400, 10):                        # more and more words, until they no longer fit
+        try:
+            sizes.append(write_on_sheet(photo, hand, " ".join(["cuvant"] * n), SHEET,
+                                        np.random.default_rng(3), line_mm=16)[1])
+        except ValueError as e:
+            assert "does not fit" in str(e)
+            break
+    assert sizes[0] == 0.95 and min(sizes) < 0.95 and len(sizes) < 39

@@ -8,7 +8,7 @@ from fastapi import APIRouter, HTTPException, Query, UploadFile
 from fastapi.responses import Response
 
 from .. import engine
-from ..schemas import FillIn, LineOut, PictureOut, WorksheetOut
+from ..schemas import FillIn, LineOut, PictureOut, WorksheetOut, WriteIn
 from ..store import ID_RE, read_json, write_json
 from ..uploads import image_response, load_image, read_image, save_image
 from . import Ctx, ready_hand
@@ -27,7 +27,8 @@ def _worksheet_out(ctx: Ctx, wid: str) -> WorksheetOut:
     meta = ctx.store.meta("worksheets", wid)
     lines = read_json(d / "lines.json", [])
     return WorksheetOut(worksheet_id=wid, width=meta["width"], height=meta["height"],
-                        lines=[LineOut(**ln) for ln in lines], expires_at=ctx.store.expires_at("worksheets", wid))
+                        lines=[LineOut(**ln) for ln in lines], sheet=read_json(d / "sheet.json", None),
+                        expires_at=ctx.store.expires_at("worksheets", wid))
 
 
 @router.post("/worksheets", status_code=201)
@@ -40,6 +41,7 @@ def upload_worksheet(ctx: Ctx, file: UploadFile) -> WorksheetOut:
     lines = [{"index": i, "x0": L.x0, "x1": L.x1, "y0": L.y(L.x0), "y1": L.y(L.x1), "k": L.k}
              for i, L in enumerate(engine.detect_lines(img))]
     write_json(d / "lines.json", lines)
+    write_json(d / "sheet.json", engine.sheet_corners(img))
     return _worksheet_out(ctx, wid)
 
 
@@ -105,6 +107,31 @@ def fill_worksheet(ctx: Ctx, worksheet_id: str, body: FillIn) -> Response:
     headers = {"Cache-Control": "no-store", "X-Fill-Log": " | ".join(page.log)}
     if body.format == "pdf":
         headers["Content-Disposition"] = 'attachment; filename="worksheet.pdf"'
+    return Response(data, media_type=engine.MEDIA[body.format], headers=headers)
+
+
+@router.post("/worksheets/{worksheet_id}/write", response_class=Response, responses={200: {"content": {
+    "image/jpeg": {}, "image/png": {}, "application/pdf": {}}}})
+def write_on_sheet(ctx: Ctx, worksheet_id: str, body: WriteIn) -> Response:
+    """Write text across a photographed blank sheet, following its perspective and lighting.
+
+    Lines are invisible and spaced like the Write page's `line_mm` on a page of size `style.page`; the
+    writing shrinks a little if needed. Header `X-Missing-Chars` as for /render.
+    """
+    if len(body.text) > ctx.settings.max_text_chars:
+        raise HTTPException(413, f"The text is longer than {ctx.settings.max_text_chars} characters.")
+    d = ctx.store.path("worksheets", worksheet_id)
+    hand = ready_hand(ctx, body.library_id)
+    quad = [list(p) for p in body.page_quad] if body.page_quad else read_json(d / "sheet.json", None)
+    try:
+        img = engine.write_on_paper(load_image(d / "photo.png"), hand, body.text, quad, body.style)
+    except ValueError as e:
+        raise HTTPException(422, str(e)) from e
+    data = engine.encode([img], body.format, dpi=300, rgb=False)
+    missing = ",".join(f"U+{ord(c):04X}" for c in engine.missing_chars(hand, body.text))
+    headers = {"Cache-Control": "no-store", "X-Missing-Chars": missing}
+    if body.format == "pdf":
+        headers["Content-Disposition"] = 'attachment; filename="paper.pdf"'
     return Response(data, media_type=engine.MEDIA[body.format], headers=headers)
 
 

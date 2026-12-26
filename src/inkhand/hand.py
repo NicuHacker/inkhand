@@ -93,8 +93,11 @@ def transform(img: np.ndarray, bl: float, scale: float, angle_deg: float, shear:
     M[0, 2] -= shear * scale * cy
     H, W = img.shape
     Wo, Ho = int(W * scale) + 2, int(H * scale) + 2
-    M[0, 2] += Wo / 2 - cx                    # keep the glyph centred on the (smaller or larger) canvas
-    M[1, 2] += Ho / 2 - cy
+    # keep the glyph's own centre in the middle of the canvas: centring on the baseline would push
+    # marks that float above it (dashes, hyphens) off the canvas
+    gx, gy = M @ np.array([cx, pad + h / 2, 1.0])
+    M[0, 2] += Wo / 2 - gx
+    M[1, 2] += Ho / 2 - gy
     out = cv2.warpAffine(img, M, (Wo, Ho), flags=cv2.INTER_CUBIC)
     newbl = M[1, 0] * cx + M[1, 1] * cy + M[1, 2]
     ys, xs = np.nonzero(out > 0.04)

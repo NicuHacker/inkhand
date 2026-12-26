@@ -160,7 +160,8 @@ export function Landing({ onNavigate }: { onNavigate: (route: Route) => void }) 
         <div className="mx-auto mt-12 grid max-w-[980px] gap-5 sm:mt-16 md:grid-cols-2">
           <Feature title="Write" to="write" onNavigate={onNavigate}>
             Type on the left and watch it appear in the handwriting on the right. Pick the ink, paper, page size,
-            letter size and spacing, then download a PNG, JPG or a PDF of every page at 300 dpi.
+            letter size and spacing, then download a PNG, JPG or a PDF of every page at 300 dpi, or have it
+            written straight onto a photo of your own sheet of paper.
           </Feature>
           <Feature title="Library" to="library" onNavigate={onNavigate}>
             See every character with all of its versions. Switch off the ones that came out badly and they are

@@ -71,7 +71,8 @@ corners of any frames to paste a picture into, and the corners of the page for f
 
 A front page explains the project with a drag-to-compare slider (real handwriting vs. inkhand). Behind
 it, **Write**: type, and watch it appear in your handwriting, with ink, paper, size and spacing controls and
-PNG / JPG / PDF export. A Library page shows every glyph variant and lets you switch off the ones that
+PNG / JPG / PDF export, or written straight onto a photo of a blank sheet of your own paper (the sheet
+is found on the table and the writing follows its angle and lighting). A Library page shows every glyph variant and lets you switch off the ones that
 came out badly. A Worksheet page does worksheet mode in the browser: upload a page photo, click the
 printed lines and type, set the page corners, glue pictures into frames, and download a photo, a scan
 or an A4 page. No job file needed.
@@ -109,7 +110,8 @@ curl -X POST http://127.0.0.1:8000/api/render -H "Content-Type: application/json
 | `POST /api/render` | text + style → PNG/JPEG page or multi-page PDF (`X-Page-Count`, `X-Missing-Chars` headers) |
 | `POST /api/samples`, `POST /api/libraries`, `GET /api/jobs/{id}` | upload an alphabet sheet, build a library in the background, follow its progress |
 | `GET /api/libraries/{id}/glyphs`, `PATCH …/glyphs/{variant}` | every variant of every character; switch variants on or off (`…/{variant}.png?ink=rrggbb` for a coloured glyph) |
-| `POST /api/worksheets`, `…/pictures`, `…/fill` | upload a worksheet page (lines are detected), add pictures, write on chosen lines |
+| `POST /api/worksheets`, `…/pictures`, `…/fill` | upload a worksheet page (lines and a blank sheet's corners are detected), add pictures, write on chosen lines |
+| `POST /api/worksheets/{id}/write` | text + style → the photo with the text written across the blank sheet in it |
 
 Uploads are stored without their metadata under random ids, with no listing endpoint, and are
 deleted after 7 days (`INKHAND_TTL_DAYS`). Settings are `INKHAND_*` environment variables, listed
@@ -128,6 +130,7 @@ src/inkhand/
   render.py      text -> handwritten pages (PNG/JPG/PDF)
   compose.py     ink compositing (on white paper / multiplied into a photo)
   worksheet.py   writing onto photographed worksheets, frames, page flattening
+  paper.py       finding a blank sheet in a photo and writing across it
   template.py    printable sample sheet with alignment markers
   preview.py     contact sheet of the library
   cli.py         `inkhand` command

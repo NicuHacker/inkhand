@@ -1,7 +1,8 @@
 """Worksheet mode: line detection on upload, filling, frames, page flattening."""
+import cv2
 import numpy as np
 
-from .helpers import decode, png_bytes, upload, worksheet_image
+from .helpers import SHEET, decode, png_bytes, sheet_photo, upload, worksheet_image
 
 QUAD = [[20, 20], [880, 20], [880, 580], [20, 580]]
 
@@ -83,3 +84,44 @@ def test_delete_worksheet(client):
     wid = new_worksheet(client)["worksheet_id"]
     assert client.delete(f"/api/worksheets/{wid}").status_code == 204
     assert client.get(f"/api/worksheets/{wid}/photo").status_code == 404
+
+
+def new_sheet(client):
+    r = upload(client, "/api/worksheets", png_bytes(sheet_photo()))
+    assert r.status_code == 201
+    return r.json()
+
+
+def test_upload_finds_the_corners_of_a_blank_sheet(client):
+    ws = new_sheet(client)
+    assert ws["lines"] == [] and np.abs(np.array(ws["sheet"]) - SHEET).max() <= 4
+    assert new_worksheet(client)["sheet"] is None                  # a page filling the photo has none
+
+
+def test_write_puts_text_on_the_sheet_and_nowhere_else(client):
+    ws = new_sheet(client)
+    body = {"library_id": "demo", "text": "Scris pe foaie.\nAl doilea rand @.", "style": {"line_mm": 10}}
+    r = client.post(f"/api/worksheets/{ws['worksheet_id']}/write", json=body)
+    assert r.status_code == 200 and r.headers["content-type"] == "image/jpeg"
+    assert r.headers["x-missing-chars"] == "U+0040"
+    out = decode(r.content)
+    assert out.shape[:2] == (1320, 1000)                            # small photos come back at twice the size
+    photo = cv2.resize(sheet_photo(), (1000, 1320), interpolation=cv2.INTER_CUBIC)
+    ink = np.abs(out.astype(int) - photo.astype(int)).sum(2) > 60
+    desk = np.ones(ink.shape, np.uint8)
+    cv2.fillConvexPoly(desk, np.int32(np.array(SHEET) * 2), 0)
+    assert ink.sum() > 300 and not (ink & (desk > 0)).any()
+
+
+def test_write_as_pdf_and_with_given_corners(client):
+    ws = new_sheet(client)
+    body = {"library_id": "demo", "text": "pdf", "format": "pdf", "page_quad": SHEET}
+    r = client.post(f"/api/worksheets/{ws['worksheet_id']}/write", json=body)
+    assert r.status_code == 200 and r.content.startswith(b"%PDF")
+
+
+def test_write_says_when_the_text_does_not_fit(client):
+    ws = new_sheet(client)
+    body = {"library_id": "demo", "text": " ".join(["cuvant"] * 280), "style": {"line_mm": 16}}
+    r = client.post(f"/api/worksheets/{ws['worksheet_id']}/write", json=body)
+    assert r.status_code == 422 and "does not fit" in r.json()["detail"]

@@ -37,6 +37,8 @@ After touching extraction or library code, rerun `extract` + `build` + `contact`
 7. `compose.py`: alpha accumulation, the `pen` look, `ink_on_white` vs `ink_on_photo` (multiply).
 8. `worksheet.py`: `fit_on_lines` (shrinks until text fits), `paste_in_quad`, `flatten_page`, `fill_page`
    (arrays in, `FilledPage` out), `run_job` (the job-file wrapper around it).
+   `paper.py`: `find_sheet` (corners of a light sheet on a darker table, None if the paper runs off the
+   photo) and `write_on_sheet` (lay text out on invisible lines of a flat page, warp the ink onto the photo).
 
 The web API lives in `src/inkhand_api/`. `engine.py` is the only module there that imports `inkhand`; routers
 call it and never the engine directly. `store.py` owns everything on disk under `var/`.

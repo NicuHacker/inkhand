@@ -96,6 +96,8 @@ export interface Worksheet {
   width: number;
   height: number;
   lines: PrintedLine[];
+  /** Corners of a sheet of paper found in the photo (TL, TR, BR, BL), if any. */
+  sheet: Point[] | null;
   expires_at: number | null;
 }
 
@@ -137,5 +139,15 @@ export interface FillRequest {
   seed: number;
   upscale: number;
   output: FillOutput;
+  format: FillFormat;
+}
+
+/** Text written across a photographed blank sheet, in the Write page's style (`WriteIn` in schemas.py). */
+export interface WriteRequest {
+  library_id: string;
+  text: string;
+  style: Style;
+  /** null: the corners found on upload, else the whole photo. */
+  page_quad: Point[] | null;
   format: FillFormat;
 }
