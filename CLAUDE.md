@@ -50,7 +50,10 @@ call it and never the engine directly. `store.py` owns everything on disk under 
   flight, and "pending" means "the key on screen is not the current key". Don't add a second fetch path for previews.
 - **React Hooks lint rules are on** (incl. `set-state-in-effect`, `refs`, `purity`): set state only in async
   callbacks inside effects, derive everything else during render.
-- **No third-party requests** from the page: no web fonts, icon CDNs or analytics.
+- **No third-party requests** from the page: no web fonts, icon CDNs or analytics. The text reader
+  (Tesseract.js, `lib/ocr.ts`) would fetch its worker, core and language files from a CDN by default:
+  `scripts/ocr-assets.mjs` copies them into `public/ocr/` (git-ignored) before `dev` and `build`, and
+  `readPhotoText` points every path there. Its paragraph logic is in `lib/ocrText.ts` (unit tested).
 - **Apple-style design.** Colours, radii and shadows are theme tokens in `web/src/index.css` (light, dark and
   increased contrast): use them, don't invent new values. Blue (`accent`, `link`) means "you can press this";
   cards are `bg-panel` on the gray `desk`, fields and tracks are `bg-fill`, buttons are capsules (`ui.tsx`).

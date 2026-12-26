@@ -3,7 +3,10 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
 import * as download from "./lib/download";
+import { readPhotoText } from "./lib/ocr";
 import { WORKSHEET, fakeApi, unreachableApi } from "./test/fakeApi";
+
+vi.mock("./lib/ocr", () => ({ readPhotoText: vi.fn() }));   // the real reader needs WebAssembly and workers
 
 const lastRender = (renders: { text: string }[]) => renders.at(-1);
 
@@ -114,6 +117,37 @@ describe("Write page", () => {
     fits = false;
     await user.upload(input, new File(["x"], "foaie.jpg", { type: "image/jpeg" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("The text does not fit on one sheet.");
+  });
+
+  it("reads the text in a photo into the box, replacing the sample", async () => {
+    const user = userEvent.setup();
+    vi.mocked(readPhotoText).mockImplementationOnce(async (_photo, onProgress) => {
+      onProgress?.({ stage: "reading", progress: 0.5 });
+      return "Studiază sursele A-D.";
+    });
+    const { renders } = fakeApi();
+    render(<App />);
+    await screen.findByRole("img");
+    await user.upload(screen.getByLabelText(/Choose a photo to read the text from/), new File(["x"], "sarcina.jpg",
+                      { type: "image/jpeg" }));
+    await waitFor(() => expect(lastRender(renders)?.text).toBe("Studiază sursele A-D."));
+    expect(screen.getByRole("textbox", { name: /Text to write by hand/ })).toHaveValue("Studiază sursele A-D.");
+  });
+
+  it("adds what it reads to your own text, and says when a photo has none", async () => {
+    const user = userEvent.setup();
+    vi.mocked(readPhotoText).mockResolvedValueOnce("Al doilea.").mockResolvedValueOnce("");
+    fakeApi();
+    render(<App />);
+    const box = await screen.findByRole("textbox", { name: /Text to write by hand/ });
+    await user.clear(box);
+    await user.type(box, "Primul.");
+    const input = screen.getByLabelText(/Choose a photo to read the text from/);
+    await user.upload(input, new File(["x"], "a.jpg", { type: "image/jpeg" }));
+    await waitFor(() => expect(box).toHaveValue("Primul.\n\nAl doilea."));
+    await user.upload(input, new File(["x"], "b.jpg", { type: "image/jpeg" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(/No text was found/);
+    expect(box).toHaveValue("Primul.\n\nAl doilea.");
   });
 
   it("pauses and explains when the text is over the limit", async () => {
