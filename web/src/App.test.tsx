@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
 import * as download from "./lib/download";
-import { fakeApi, unreachableApi } from "./test/fakeApi";
+import { WORKSHEET, fakeApi, unreachableApi } from "./test/fakeApi";
 
 const lastRender = (renders: { text: string }[]) => renders.at(-1);
 
@@ -82,6 +82,38 @@ describe("Write page", () => {
     await waitFor(() => expect(saved).toHaveBeenCalledOnce());
     expect(saved.mock.calls[0]?.[1]).toBe("inkhand.pdf");
     expect(renders.at(-1)).toMatchObject({ format: "pdf", style: { dpi: 300 } });
+  });
+
+  it("writes the text on a photo of a blank sheet, then forgets the photo", async () => {
+    const user = userEvent.setup();
+    const saved = vi.spyOn(download, "downloadBlob").mockImplementation(() => {});
+    const sheet = [[60, 40], [440, 55], [430, 610], [50, 595]] as [number, number][];
+    const { writes, worksheetCalls } = fakeApi({ worksheet: { ...WORKSHEET, lines: [], sheet } });
+    render(<App />);
+    await screen.findByRole("img");
+    await user.upload(screen.getByLabelText(/Choose a photo of a blank sheet/), new File(["x"], "foaie.jpg",
+                      { type: "image/jpeg" }));
+    await waitFor(() => expect(saved).toHaveBeenCalledOnce());
+    expect(saved.mock.calls[0]?.[1]).toBe("inkhand-paper.jpg");
+    expect(writes[0]).toMatchObject({ library_id: "demo", page_quad: null, format: "jpeg" });
+    expect(writes[0]?.text).toMatch(/^Dragă jurnalule/);
+    await waitFor(() => expect(worksheetCalls.at(-1)?.method).toBe("DELETE"));
+    expect(screen.queryByText(/edges of the sheet/)).not.toBeInTheDocument();
+  });
+
+  it("says so when the sheet's edges are not found, and shows the API's errors", async () => {
+    const user = userEvent.setup();
+    vi.spyOn(download, "downloadBlob").mockImplementation(() => {});
+    let fits = true;
+    fakeApi({ writeReply: () => (fits ? {} : { status: 422, detail: "The text does not fit on one sheet." }) });
+    render(<App />);
+    await screen.findByRole("img");
+    const input = screen.getByLabelText(/Choose a photo of a blank sheet/);
+    await user.upload(input, new File(["x"], "foaie.jpg", { type: "image/jpeg" }));
+    expect(await screen.findByText(/edges of the sheet weren.t found/)).toBeInTheDocument();
+    fits = false;
+    await user.upload(input, new File(["x"], "foaie.jpg", { type: "image/jpeg" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("The text does not fit on one sheet.");
   });
 
   it("pauses and explains when the text is over the limit", async () => {

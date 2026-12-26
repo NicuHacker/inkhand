@@ -1,5 +1,5 @@
 import { vi } from "vitest";
-import type { ApiConfig, FillRequest, GlyphChar, Library, RenderRequest, Worksheet } from "../api/types";
+import type { ApiConfig, FillRequest, GlyphChar, Library, RenderRequest, Worksheet, WriteRequest } from "../api/types";
 
 export const CONFIG: ApiConfig = {
   version: "0.1.0", demo_library: "demo", demo_editable: true, max_upload_mb: 15, max_text_chars: 2000,
@@ -29,7 +29,7 @@ export const GLYPHS: GlyphChar[] = [variants("a", 3), variants("ă", 3), variant
 
 /** A 900 x 600 worksheet photo with three printed lines, like the API's own test image. */
 export const WORKSHEET: Worksheet = {
-  worksheet_id: "e".repeat(32), width: 900, height: 600, expires_at: 1_900_000_000,
+  worksheet_id: "e".repeat(32), width: 900, height: 600, expires_at: 1_900_000_000, sheet: null,
   lines: [150, 230, 310].map((y, index) => ({ index, x0: 60, x1: 840, y0: y, y1: y + 3, k: [3 / 780, y - (3 / 780) * 60] })),
 };
 
@@ -55,10 +55,12 @@ export function fakeApi(opts: {
   /** null: the API has no such worksheet (expired or deleted). */
   worksheet?: Worksheet | null;
   fillReply?: (req: FillRequest) => { status?: number; detail?: string; log?: string };
+  writeReply?: (req: WriteRequest) => { status?: number; detail?: string };
 } = {}) {
   const renders: RenderRequest[] = [];
   const patches: { id: string; enabled: boolean }[] = [];
   const fills: FillRequest[] = [];
+  const writes: WriteRequest[] = [];
   const worksheetCalls: { method: string; path: string }[] = [];
   let worksheet: Worksheet | null = opts.worksheet === undefined ? WORKSHEET : opts.worksheet;
   let pictures = 0;
@@ -71,7 +73,7 @@ export function fakeApi(opts: {
     if (url.endsWith("/api/config")) {
       return opts.config === null ? json({ detail: "boom" }, 500) : json({ ...CONFIG, ...opts.config });
     }
-    const wsMatch = url.match(/\/api\/worksheets(?:\/([0-9a-f]+))?(?:\/(pictures|fill))?$/);
+    const wsMatch = url.match(/\/api\/worksheets(?:\/([0-9a-f]+))?(?:\/(pictures|fill|write))?$/);
     if (wsMatch) {
       const method = init?.method ?? "GET";
       const [, id, sub] = wsMatch;
@@ -90,6 +92,14 @@ export function fakeApi(opts: {
         const type = { jpeg: "image/jpeg", png: "image/png", pdf: "application/pdf" }[req.format];
         return new Response(`fake ${req.format}`, { status: 200, headers: { "Content-Type": type,
           "X-Fill-Log": r.log ?? req.sections.map((s) => `page: ${s.lines.length + s.line_list.length} lines, size 0.85, 0 left empty`).join(" | ") } });
+      }
+      if (sub === "write") {
+        const req = JSON.parse(String(init?.body)) as WriteRequest;
+        writes.push(req);
+        const r = opts.writeReply?.(req) ?? {};
+        if (r.status && r.status >= 400) return json({ detail: r.detail ?? "error" }, r.status);
+        return new Response(`fake ${req.format}`, { status: 200, headers: { "Content-Type": "image/jpeg",
+          "X-Missing-Chars": "" } });
       }
       if (method === "DELETE") {
         worksheet = null;
@@ -134,7 +144,7 @@ export function fakeApi(opts: {
     return json({ detail: "no such route" }, 404);
   });
   vi.stubGlobal("fetch", fetchMock);
-  return { fetchMock, renders, patches, fills, worksheetCalls };
+  return { fetchMock, renders, patches, fills, writes, worksheetCalls };
 }
 
 /** Make every fetch fail the way it does when the API isn't running. */

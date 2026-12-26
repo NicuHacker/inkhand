@@ -1,5 +1,6 @@
 import type {
   ApiConfig, FillRequest, GlyphChar, Library, RenderRequest, RenderResult, UploadedPicture, Variant, Worksheet,
+  WriteRequest,
 } from "./types";
 
 /** Empty in development (Vite proxies /api); the deployed API's origin in production. */
@@ -135,6 +136,18 @@ export async function fillWorksheet(worksheetId: string, req: FillRequest, signa
     signal,
   });
   return { blob: await res.blob(), log: res.headers.get("X-Fill-Log") ?? "" };
+}
+
+/** Write text across the sheet of paper in a worksheet photo. */
+export async function writeOnPaper(worksheetId: string, req: WriteRequest, signal?: AbortSignal):
+  Promise<{ blob: Blob; missing: string[] }> {
+  const res = await request(`${ws(worksheetId)}/write`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(req),
+    signal,
+  });
+  return { blob: await res.blob(), missing: parseMissing(res.headers.get("X-Missing-Chars")) };
 }
 
 export async function deleteWorksheet(id: string): Promise<void> {
