@@ -28,6 +28,14 @@ def test_transform_keeps_baseline_with_identity():
     assert abs(ys.max() + 1 - bl) <= 1.5
 
 
+def test_transform_keeps_a_dash_that_floats_above_the_baseline():
+    dash = np.zeros((12, 26), np.float32)       # like a real "-": short, and 18 px above its baseline
+    dash[4:8, 2:24] = 1
+    for scale in (0.7, 1.0, 1.5):
+        out, bl = transform(dash, 30, scale, 1.2, 0.03)
+        assert out.shape[1] >= 20 * scale and bl > out.shape[0]     # whole dash kept, still above the baseline
+
+
 def test_render_text_produces_ink(lib_dir, tmp_path):
     out = tmp_path / "page.png"
     files = render_text(Hand(lib_dir), "Hello world 123.", str(out), PageStyle(dpi=100), seed=3)
@@ -116,3 +124,4 @@ def test_fill_page_writes_on_explicit_lines(lib_dir):
     page = fill_page(photo, Hand(lib_dir), sections, np.random.default_rng(2), up=1, page_quad=quad)
     assert page.photo.shape == photo.shape and page.photo.mean() < photo.mean()     # ink went down
     assert page.flat is not None and page.a4.size == (2480, 3508)
+
