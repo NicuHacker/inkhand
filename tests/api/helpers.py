@@ -34,3 +34,13 @@ def wait_for_job(client, job_id: str, timeout: float = 15.0) -> dict:
             return job
         time.sleep(0.05)
     raise AssertionError(f"job {job_id} did not finish")
+
+
+SHEET = [[60, 40], [440, 55], [430, 610], [50, 595]]
+
+
+def sheet_photo() -> np.ndarray:
+    """A blank light sheet lying askew on a dark desk (corners `SHEET`)."""
+    img = np.full((660, 500, 3), (40, 60, 90), np.uint8)
+    cv2.fillConvexPoly(img, np.int32(SHEET), (235, 238, 240))
+    return img

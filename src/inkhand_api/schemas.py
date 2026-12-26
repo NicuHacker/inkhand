@@ -117,6 +117,7 @@ class WorksheetOut(BaseModel):
     width: int
     height: int
     lines: list[LineOut]
+    sheet: Quad | None = Field(None, description="corners of a sheet of paper found in the photo, if any")
     expires_at: float | None
 
 
@@ -173,3 +174,13 @@ class FillIn(Strict):
         if self.output != "photo" and self.page_quad is None:
             raise ValueError("`scan` and `a4` output need `page_quad` (the page's four corners)")
         return self
+
+
+class WriteIn(Strict):
+    """Text to write across a photographed blank sheet, in the style of the Write page."""
+    library_id: str
+    text: str = Field(min_length=1)
+    style: StyleIn = Field(default_factory=StyleIn)
+    page_quad: Quad | None = Field(None, description="the sheet's corners; default: the ones found on upload, "
+                                                     "else the whole photo")
+    format: Literal["jpeg", "png", "pdf"] = "jpeg"

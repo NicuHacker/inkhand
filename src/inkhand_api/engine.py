@@ -14,6 +14,7 @@ from PIL import Image
 from inkhand import Hand, PageStyle, blank_page, render_pages
 from inkhand.extract import extract_sheet
 from inkhand.library import REQUIRED, build_library
+from inkhand.paper import find_sheet, whole_photo, write_on_sheet
 from inkhand.rules import PrintedLine, printed_lines
 from inkhand.worksheet import FilledPage, Picture, fill_page
 
@@ -146,3 +147,20 @@ def fill(photo: np.ndarray, hand: Hand, sections: list[dict], pictures: list[tup
     except ValueError as e:                     # fit_on_lines: does not fit, even at the smallest size
         raise ValueError("The text does not fit on the chosen lines, even written small. "
                          "Pick more lines or shorten the text.") from e
+
+
+# -- blank paper -------------------------------------------------------------------------------
+SHEET_SIZE = 0.85      # writing on a sheet: the Write page's letter size x this (1.12 -> 0.95, like worksheets)
+
+
+def sheet_corners(photo: np.ndarray) -> list[list[float]] | None:
+    return find_sheet(photo)
+
+
+def write_on_paper(photo: np.ndarray, hand: Hand, text: str, quad, style) -> np.ndarray:
+    """BGR photo with `text` written across the sheet `quad` (default: the whole photo)."""
+    up = 2 if max(photo.shape[:2]) < 2000 else 1          # small photos are upscaled for crisp ink
+    out, _ = write_on_sheet(photo, hand, text, quad or whole_photo(photo), np.random.default_rng(style.seed),
+                            page_mm=PAGE_MM[style.page], line_mm=style.line_mm, size=style.size * SHEET_SIZE,
+                            ink=hex_to_rgb(style.ink), indent=style.indent, up=up)
+    return out
