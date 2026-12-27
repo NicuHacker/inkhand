@@ -21,6 +21,8 @@ class Settings:
     max_pixels: int = 40_000_000               # refuse decompression bombs before decoding
     max_text_chars: int = 20_000
     workers: int = 2                           # concurrent library builds
+    owner_password: str | None = None          # set: the API serves only whoever signs in with it (owner.py)
+    cookie_secure: bool = True                 # send the sign-in cookie over HTTPS only
     sweep_interval_s: int = 3600
 
     @property
@@ -46,4 +48,6 @@ class Settings:
             max_pixels=int(e("INKHAND_MAX_PIXELS", "40000000")),
             max_text_chars=int(e("INKHAND_MAX_TEXT_CHARS", "20000")),
             workers=int(e("INKHAND_WORKERS", "2")),
+            owner_password=e("INKHAND_OWNER_PASSWORD") or None,
+            cookie_secure=e("INKHAND_COOKIE_SECURE", "1").lower() in ("1", "true", "yes"),
         )
