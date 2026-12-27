@@ -1,0 +1,31 @@
+# The API on Render's free plan, as a Blueprint: Render dashboard -> New -> Blueprint -> this repository.
+# Free web services sleep after 15 idle minutes and wake on the next request (about a minute); the site
+# shows "Waking inkhand up…" meanwhile. They keep no files: the handwriting library is downloaded at
+# every start (INKHAND_DEMO_LIB_URL) and uploads vanish on restart. Setup: deploy/README.md.
+services:
+  - type: web
+    name: inkhand-api
+    runtime: docker
+    plan: free
+    region: frankfurt
+    branch: main
+    dockerfilePath: ./deploy/Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/healthz
+    envVars:
+      - key: PORT                       # the port the container listens on (deploy/Dockerfile)
+        value: "8000"
+      - key: INKHAND_OWNER_PASSWORD     # owner-only: everyone else sees the site, only you can use it
+        sync: false                     # sync: false = you type the value in Render's dashboard
+      - key: INKHAND_DEMO_LIB_URL       # where the zipped library is (scripts/pack_library.py)
+        sync: false
+      - key: INKHAND_DEMO_LIB_TOKEN     # a key that may only read it
+        sync: false
+      - key: INKHAND_DEMO_EDITABLE      # safe behind the password; toggles last until the next restart
+        value: "1"
+      - key: INKHAND_CORS_ORIGINS       # the site calls /api on its own address, so nothing else
+        value: "https://inkhand.netlify.app"
+      - key: INKHAND_WORKERS
+        value: "1"
+      - key: INKHAND_TTL_DAYS
+        value: "1"

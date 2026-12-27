@@ -122,6 +122,14 @@ deleted after 7 days (`INKHAND_TTL_DAYS`). Settings are `INKHAND_*` environment 
 in [`src/inkhand_api/config.py`](src/inkhand_api/config.py). A container and a Fly.io config are
 in [`deploy/`](deploy/); the image never contains `data/`.
 
+### Private tool, public site
+
+inkhand writes in one person's handwriting, so the deployed version works for its owner only. With
+`INKHAND_OWNER_PASSWORD` set, visitors can open the site and see what every page does, and only the owner
+can sign in and write. It runs on free plans: the site on Netlify, the API on Render, and the handwriting
+library in a private GitHub repository, downloaded when the API starts. The steps are in
+[`deploy/README.md`](deploy/README.md).
+
 ## Project layout
 
 ```
@@ -141,7 +149,7 @@ src/inkhand/
 src/inkhand_api/  FastAPI server: a thin layer over the engine (engine.py is its only import of it)
   routers/       render, samples + libraries, worksheets
   store.py       uploads and libraries on disk, random ids, expiry
-deploy/          Dockerfile, compose file, Fly.io config
+deploy/          Dockerfile, compose file, Fly.io config, free hosting guide (README)
 web/             React + Vite + Tailwind front end (talks only to the API)
 layouts/         where each character sits on a given alphabet sheet
 data/            your samples and generated libraries (git-ignored)
