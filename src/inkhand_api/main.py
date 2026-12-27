@@ -11,6 +11,7 @@ import contextlib
 import logging
 import os
 from contextlib import asynccontextmanager
+from dataclasses import replace
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -19,7 +20,9 @@ from fastapi.responses import JSONResponse
 from . import __version__
 from .config import Settings
 from .deps import AppContext
-from .routers import libraries, meta, render, samples, worksheets
+from .owner import is_owner, needs_owner, refuse
+from .remote_lib import fetch_library
+from .routers import libraries, meta, render, samples, session, worksheets
 from .store import NotFound
 
 log = logging.getLogger("inkhand_api")
@@ -36,6 +39,9 @@ async def _sweep_forever(ctx: AppContext) -> None:
 
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or Settings.from_env()
+    if settings.demo_lib is None and settings.demo_lib_url:
+        lib = fetch_library(settings.demo_lib_url, settings.demo_lib_token, settings.store_dir / "demo_lib")
+        settings = replace(settings, demo_lib=lib)
     ctx = AppContext.create(settings)
 
     @asynccontextmanager
@@ -56,7 +62,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.middleware("http")
     async def privacy_headers(request: Request, call_next):
-        response = await call_next(request)
+        if needs_owner(request) and not is_owner(request, settings.owner_password):
+            response = refuse()
+        else:
+            response = await call_next(request)
         response.headers["X-Robots-Tag"] = "noindex, nofollow"      # ids in URLs are capabilities
         response.headers["Referrer-Policy"] = "no-referrer"
         return response
@@ -65,7 +74,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def not_found(request: Request, exc: NotFound):
         return JSONResponse({"detail": "Not found (unknown or expired id)."}, status_code=404)
 
-    for module in (meta, samples, libraries, render, worksheets):
+    for module in (meta, session, samples, libraries, render, worksheets):
         app.include_router(module.router)
     return app
 

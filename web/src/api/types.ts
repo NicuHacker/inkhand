@@ -41,6 +41,15 @@ export interface ApiConfig {
   max_text_chars: number;
   ttl_days: number;
   formats: ExportFormat[];
+  /** The API serves only its owner, who signs in with a password (owner.py). */
+  private: boolean;
+}
+
+export interface Session {
+  /** A password is needed to use this API. */
+  required: boolean;
+  /** This browser is signed in (always true when no password is needed). */
+  owner: boolean;
 }
 
 export interface Library {

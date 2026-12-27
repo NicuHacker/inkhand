@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
 import * as download from "./lib/download";
 import { readPhotoText } from "./lib/ocr";
-import { WORKSHEET, fakeApi, unreachableApi } from "./test/fakeApi";
+import { PASSWORD, WORKSHEET, fakeApi, unreachableApi } from "./test/fakeApi";
 
 vi.mock("./lib/ocr", () => ({ readPhotoText: vi.fn() }));   // the real reader needs WebAssembly and workers
 
@@ -177,5 +177,64 @@ describe("Write page", () => {
     fakeApi({ config: { demo_library: null } });
     render(<App />);
     expect(await screen.findByText("No handwriting library yet")).toBeInTheDocument();
+  });
+
+  it("waits for a sleeping server to wake up", async () => {
+    const { renders } = fakeApi({ waking: { times: 2, status: 504 } });
+    render(<App />);
+    expect(await screen.findByText("Waking inkhand up…")).toBeInTheDocument();
+    expect(await screen.findByRole("img", { name: /Handwritten page 1 of 1/ }, { timeout: 4000 })).toBeInTheDocument();
+    expect(renders.length).toBeGreaterThan(0);
+  });
+});
+
+describe("Private site", () => {
+  beforeEach(() => window.history.pushState(null, "", "/write"));
+
+  const asked = (fetchMock: ReturnType<typeof fakeApi>["fetchMock"], part: string) =>
+    fetchMock.mock.calls.some(([url]) => String(url).includes(part));
+
+  it("shows visitors what a page does and asks for nothing they can't see", async () => {
+    const { fetchMock, renders } = fakeApi({ locked: true });
+    render(<App />);
+    expect(await screen.findByRole("heading", { name: "A private tool" })).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: /The Write page/ })).toBeInTheDocument();
+    expect(screen.getByLabelText("Password")).toHaveAttribute("type", "password");
+    expect(asked(fetchMock, "/api/libraries/")).toBe(false);
+    expect(renders).toHaveLength(0);
+    expect(screen.queryByRole("button", { name: "Sign Out" })).not.toBeInTheDocument();
+  });
+
+  it("shows each page's own tour", async () => {
+    window.history.pushState(null, "", "/library");
+    fakeApi({ locked: true });
+    render(<App />);
+    expect(await screen.findByRole("img", { name: /The Library page/ })).toBeInTheDocument();
+  });
+
+  it("opens for the right password, says so for a wrong one, and locks again on sign-out", async () => {
+    const user = userEvent.setup();
+    const { signIns } = fakeApi({ locked: true });
+    render(<App />);
+    const field = await screen.findByLabelText("Password");
+    await user.type(field, "a guess");
+    await user.click(screen.getByRole("button", { name: "Sign In" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("That password is not right.");
+
+    await user.clear(field);
+    await user.type(field, PASSWORD);
+    await user.click(screen.getByRole("button", { name: "Sign In" }));
+    expect(await screen.findByRole("img", { name: /Handwritten page 1 of 1/ })).toBeInTheDocument();
+    expect(signIns).toEqual(["a guess", PASSWORD]);
+
+    await user.click(screen.getByRole("button", { name: "Sign Out" }));
+    expect(await screen.findByRole("heading", { name: "A private tool" })).toBeInTheDocument();
+  });
+
+  it("goes straight to the page when this browser is already signed in", async () => {
+    fakeApi({ locked: false });
+    render(<App />);
+    expect(await screen.findByRole("img", { name: /Handwritten page 1 of 1/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Sign Out" })).toBeInTheDocument();
   });
 });

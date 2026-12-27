@@ -1,5 +1,5 @@
 import type {
-  ApiConfig, FillRequest, GlyphChar, Library, RenderRequest, RenderResult, UploadedPicture, Variant, Worksheet,
+  ApiConfig, Session, FillRequest, GlyphChar, Library, RenderRequest, RenderResult, UploadedPicture, Variant, Worksheet,
   WriteRequest,
 } from "./types";
 
@@ -52,6 +52,20 @@ async function getJson<T>(path: string, signal?: AbortSignal): Promise<T> {
 
 export function getConfig(signal?: AbortSignal): Promise<ApiConfig> {
   return getJson<ApiConfig>("/api/config", signal);
+}
+
+export function getSession(signal?: AbortSignal): Promise<Session> {
+  return getJson<Session>("/api/session", signal);
+}
+
+/** Sign in to an owner-only API. The API answers with an HttpOnly cookie that later requests carry. */
+export async function signIn(password: string): Promise<void> {
+  await request("/api/session", { method: "POST", headers: { "Content-Type": "application/json" },
+                                  body: JSON.stringify({ password }) });
+}
+
+export async function signOut(): Promise<void> {
+  await request("/api/session", { method: "DELETE" });
 }
 
 export function getLibrary(id: string, signal?: AbortSignal): Promise<Library> {

@@ -3,8 +3,11 @@ import type { ApiConfig, FillRequest, GlyphChar, Library, RenderRequest, Workshe
 
 export const CONFIG: ApiConfig = {
   version: "0.1.0", demo_library: "demo", demo_editable: true, max_upload_mb: 15, max_text_chars: 2000,
-  ttl_days: 7, formats: ["png", "jpeg", "pdf"],
+  ttl_days: 7, formats: ["png", "jpeg", "pdf"], private: false,
 };
+
+/** The password the fake API accepts when it is private. */
+export const PASSWORD = "the owner's password";
 
 export const LIBRARY: Library = {
   id: "demo", status: "ready", error: null, is_demo: true, char_count: 90, glyph_count: 275, enabled_count: 275,
@@ -56,6 +59,10 @@ export function fakeApi(opts: {
   worksheet?: Worksheet | null;
   fillReply?: (req: FillRequest) => { status?: number; detail?: string; log?: string };
   writeReply?: (req: WriteRequest) => { status?: number; detail?: string };
+  /** A private API: true = this browser is not signed in yet, false = it is. */
+  locked?: boolean;
+  /** Answer the first requests with this status, as a proxy does while a sleeping server wakes up. */
+  waking?: { times: number; status: number };
 } = {}) {
   const renders: RenderRequest[] = [];
   const patches: { id: string; enabled: boolean }[] = [];
@@ -65,17 +72,40 @@ export function fakeApi(opts: {
   let worksheet: Worksheet | null = opts.worksheet === undefined ? WORKSHEET : opts.worksheet;
   let pictures = 0;
   const glyphs: GlyphChar[] = structuredClone(opts.glyphs ?? GLYPHS);
+  const signIns: string[] = [];
+  let signedIn = !opts.locked;
+  let waking = opts.waking?.times ?? 0;
   const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input);
+    const method = init?.method ?? "GET";
     const json = (body: unknown, status = 200) =>
       new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 
-    if (url.endsWith("/api/config")) {
-      return opts.config === null ? json({ detail: "boom" }, 500) : json({ ...CONFIG, ...opts.config });
+    if (waking > 0) {
+      waking -= 1;
+      return new Response("Gateway Timeout", { status: opts.waking!.status });
     }
+    if (url.endsWith("/api/session")) {
+      if (method === "POST") {
+        const { password } = JSON.parse(String(init?.body)) as { password: string };
+        signIns.push(password);
+        if (password !== PASSWORD) return json({ detail: "That password is not right." }, 401);
+        signedIn = true;
+      } else if (method === "DELETE") {
+        signedIn = opts.locked === undefined;
+      } else {
+        return json({ required: opts.locked !== undefined, owner: signedIn });
+      }
+      return new Response(null, { status: 204 });
+    }
+    if (url.endsWith("/api/config")) {
+      return opts.config === null ? json({ detail: "boom" }, 500)
+        : json({ ...CONFIG, private: opts.locked !== undefined, ...opts.config });
+    }
+    if (!signedIn) return json({ detail: "inkhand is private: sign in to use it." }, 401);
+
     const wsMatch = url.match(/\/api\/worksheets(?:\/([0-9a-f]+))?(?:\/(pictures|fill|write))?$/);
     if (wsMatch) {
-      const method = init?.method ?? "GET";
       const [, id, sub] = wsMatch;
       worksheetCalls.push({ method, path: url });
       if (!id && method === "POST") {
@@ -144,7 +174,7 @@ export function fakeApi(opts: {
     return json({ detail: "no such route" }, 404);
   });
   vi.stubGlobal("fetch", fetchMock);
-  return { fetchMock, renders, patches, fills, writes, worksheetCalls };
+  return { fetchMock, renders, patches, fills, writes, worksheetCalls, signIns };
 }
 
 /** Make every fetch fail the way it does when the API isn't running. */

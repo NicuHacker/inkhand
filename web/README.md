@@ -39,13 +39,14 @@ To write with a library built through the API instead of the demo, open
 | `npm run typecheck` | `tsc --noEmit` |
 | `npm run build` | typecheck, then a production build into `dist/` |
 
-For a production build, set `VITE_API_BASE` to the deployed API's origin (and add the site's origin to
+The free deployment (Netlify + Render, owner-only) is described in [`deploy/README.md`](../deploy/README.md):
+there Netlify forwards `/api` to the API, so `VITE_API_BASE` stays empty. Otherwise, for a production build, set `VITE_API_BASE` to the deployed API's origin (and add the site's origin to
 the API's `INKHAND_CORS_ORIGINS`). The host must serve `index.html` for every path (an SPA fallback):
 
 - **Vercel:** import the repository with `web` as the root directory; [`vercel.json`](vercel.json) sets the
   build and the fallback. Add `VITE_API_BASE` under Environment Variables.
-- **Netlify:** base directory `web`, build `npm run build`, publish `dist`; [`public/_redirects`](public/_redirects)
-  is the fallback.
+- **Netlify:** [`netlify.toml`](../netlify.toml) sets the build; [`public/_redirects`](public/_redirects)
+  forwards `/api` to the API on Render and is the fallback.
 
 The landing page imports the repository's public images from `../docs/images` (the only handwriting meant
 to be public), so the build needs the whole repository, not just `web/`. The dev server is allowed to read

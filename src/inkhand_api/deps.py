@@ -8,6 +8,7 @@ from fastapi import Request
 from .config import Settings
 from .engine import HandCache
 from .jobs import Jobs
+from .owner import Throttle
 from .store import Store
 
 
@@ -17,11 +18,12 @@ class AppContext:
     store: Store
     jobs: Jobs
     hands: HandCache
+    throttle: Throttle
 
     @classmethod
     def create(cls, settings: Settings) -> AppContext:
         return cls(settings, Store(settings.store_dir, settings.ttl_s, settings.demo_lib), Jobs(settings.workers),
-                   HandCache())
+                   HandCache(), Throttle())
 
 
 def get_ctx(request: Request) -> AppContext:

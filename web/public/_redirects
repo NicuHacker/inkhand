@@ -1,2 +1,5 @@
-# Netlify: serve the app for every path (/write, /library, /worksheet); real files still win.
+# Netlify. Rules run top to bottom, so /api must come before the app's fallback.
+# The API on Render, on this site's own address (the sign-in cookie stays first-party):
+/api/*    https://inkhand-api.onrender.com/api/:splat    200!
+# Serve the app for every path (/write, /library, /worksheet); real files still win.
 /*    /index.html    200

@@ -27,4 +27,5 @@ def config(ctx: Ctx) -> dict:
         "max_text_chars": s.max_text_chars,
         "ttl_days": s.ttl_days,
         "formats": ["png", "jpeg", "pdf"],
+        "private": bool(s.owner_password),
     }

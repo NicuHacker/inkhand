@@ -68,6 +68,9 @@ call it and never the engine directly. `store.py` owns everything on disk under 
   tested); components only draw and dispatch. Every coordinate is in the photo's own pixels, the API's space; the
   overlay is an SVG with that viewBox. A section sends detected line indices and drawn lines together; the API
   merges them top to bottom.
+- **Private site:** when `config.private` and the browser isn't signed in, `useLibrary` gives `locked` and
+  the app shows `PrivateScreen` (a tour of the page from `docs/images` + the sign-in) without asking for the
+  library. 502/503/504 mean the free server is waking up: `useLibrary` asks again for about 75 s.
 - Tests fake the API behind `fetch` (`web/src/test/fakeApi.ts`), so they need no server. After UI changes, also run
   the app against the real API and look at it, in light and dark mode and at phone width.
 
@@ -80,6 +83,11 @@ call it and never the engine directly. `store.py` owns everything on disk under 
   literal, never a file path (`PageStyle.paper` would accept one).
 - **Errors.** Raise `ValueError` with a sentence for the user in engine/job code; anything else is logged
   and the client gets a generic message. `store.NotFound` becomes a 404.
+- **Owner-only mode.** With `INKHAND_OWNER_PASSWORD` set, `owner.py` refuses every route but `/api/healthz`,
+  `/api/config` and `/api/session` to anyone without the sign-in cookie (an HMAC of the password). A new
+  route is locked by default; add it to `owner.PUBLIC` only if visitors must see it. On free hosting the
+  library comes from `INKHAND_DEMO_LIB_URL` (`remote_lib.py`): never put it in the repository or the image.
+  Deployment: `deploy/README.md`, `render.yaml`, `netlify.toml`, `web/public/_redirects`.
 - **The demo library's files are never written.** Its variant toggles go to `var/libraries/demo/` and are
   refused unless `INKHAND_DEMO_EDITABLE` is set (on a public server every visitor would share them).
 - API tests use the synthetic library as the demo and monkeypatch `engine.build`; real extraction can't run

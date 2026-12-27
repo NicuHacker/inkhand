@@ -1,7 +1,9 @@
 import { useEffect, useState, type MouseEvent, type ReactNode } from "react";
-import { ApiError } from "./api/client";
+import { ApiError, signOut } from "./api/client";
 import type { Library } from "./api/types";
+import { PrivateScreen } from "./components/PrivateScreen";
 import { StatusScreen } from "./components/StatusScreen";
+import { Button } from "./components/ui";
 import { Editor } from "./Editor";
 import { useLibrary } from "./hooks/useLibrary";
 import { hrefOf, useRoute, type Route } from "./hooks/useRoute";
@@ -50,7 +52,9 @@ export default function App() {
                        library: "Library · inkhand", worksheet: "Worksheet · inkhand" }[route];
   }, [route]);
 
-  const app = state.status !== "ready" ? <StatusScreen state={state} onRetry={retry} />
+  const app = route === "home" ? null
+    : state.status === "locked" ? <PrivateScreen route={route} onSignedIn={retry} />
+    : state.status !== "ready" ? <StatusScreen state={state} onRetry={retry} />
     : state.library.status !== "ready" ? (
       <StatusScreen onRetry={retry} state={{
         status: "error", config: state.config,
@@ -77,6 +81,10 @@ export default function App() {
               <NavLink to="library" current={route} onNavigate={navigate}>Library</NavLink>
               <NavLink to="worksheet" current={route} onNavigate={navigate}>Worksheet</NavLink>
             </nav>
+            {state.status === "ready" && state.config.private && (
+              <Button variant="ghost" className="hidden sm:inline-flex"
+                      onClick={() => { void signOut().finally(retry); }}>Sign Out</Button>
+            )}
           </div>
         </div>
       </header>
