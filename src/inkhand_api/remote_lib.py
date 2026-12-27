@@ -2,10 +2,15 @@
 
 Free hosting keeps no files between restarts, and the owner's handwriting must never be in the
 repository or the image. So the library is kept as a zip (lib.json + glyphs/*.png, made with
-`scripts/pack_library.py`) in a private bucket, and downloaded and unpacked at start-up:
+`scripts/pack_library.py`) somewhere private, and downloaded and unpacked at start-up. For example a
+file in a private GitHub repository, read with a fine-grained token that may only read that repository:
+
+    INKHAND_DEMO_LIB_URL=https://api.github.com/repos/<owner>/<repo>/contents/lib.zip
+    INKHAND_DEMO_LIB_TOKEN=<the token>
+
+or an object in a private Supabase Storage bucket (the token is a key that may read it):
 
     INKHAND_DEMO_LIB_URL=https://<project>.supabase.co/storage/v1/object/<bucket>/lib.zip
-    INKHAND_DEMO_LIB_TOKEN=<a key that may read that bucket>     # sent as Bearer token and apikey
 """
 from __future__ import annotations
 
@@ -15,6 +20,7 @@ import shutil
 import urllib.request
 import zipfile
 from pathlib import Path, PurePosixPath
+from urllib.parse import urlparse
 
 log = logging.getLogger("inkhand_api")
 MAX_ZIP_BYTES = 50 * 1024 * 1024
@@ -22,8 +28,21 @@ MAX_UNPACKED_BYTES = 200 * 1024 * 1024
 ALLOWED = {".json", ".png"}
 
 
+def request_headers(url: str, token: str | None) -> dict[str, str]:
+    """The token as each host wants it; GitHub's contents API also needs to be asked for the raw file."""
+    host = urlparse(url).hostname or ""
+    headers = {"User-Agent": "inkhand-api"}
+    if host == "api.github.com":
+        headers["Accept"] = "application/vnd.github.raw+json"
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
+        if host.endswith(".supabase.co"):
+            headers["apikey"] = token
+    return headers
+
+
 def download(url: str, token: str | None = None, timeout: float = 60) -> bytes:
-    headers = {"Authorization": f"Bearer {token}", "apikey": token} if token else {}
+    headers = request_headers(url, token)
     with urllib.request.urlopen(urllib.request.Request(url, headers=headers), timeout=timeout) as r:
         data = r.read(MAX_ZIP_BYTES + 1)
     if len(data) > MAX_ZIP_BYTES:

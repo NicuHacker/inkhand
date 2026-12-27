@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from inkhand_api.remote_lib import unpack
+from inkhand_api.remote_lib import request_headers, unpack
 
 ROOT = Path(__file__).resolve().parents[2]
 spec = util.spec_from_file_location("pack_library", ROOT / "scripts" / "pack_library.py")
@@ -50,6 +50,15 @@ def test_unpack_refuses_paths_that_leave_the_folder(tmp_path, name):
     with pytest.raises(ValueError, match="unsafe path"):
         unpack(zipped({"lib.json": b"{}", name: b"x"}), tmp_path / "demo")
     assert not (tmp_path / "evil.json").exists()
+
+
+def test_each_host_gets_the_token_its_way():
+    gh = request_headers("https://api.github.com/repos/me/hand/contents/lib.zip", "t0k")
+    assert gh["Authorization"] == "Bearer t0k" and gh["Accept"] == "application/vnd.github.raw+json"
+    assert "apikey" not in gh
+    sb = request_headers("https://abc.supabase.co/storage/v1/object/private/lib.zip", "t0k")
+    assert sb["apikey"] == "t0k" and "Accept" not in sb
+    assert "Authorization" not in request_headers("https://example.org/lib.zip", None)
 
 
 def test_unpack_needs_a_lib_json(tmp_path):
