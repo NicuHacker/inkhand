@@ -20,7 +20,18 @@ function Command({ children }: { children: string }) {
 }
 
 /** Everything that can stand between the user and the editor: loading, no API, no library. */
-export function StatusScreen({ state, onRetry }: { state: Exclude<LibraryState, { status: "ready" }>; onRetry: () => void }) {
+export function StatusScreen({ state, onRetry }: {
+  state: Exclude<LibraryState, { status: "ready" | "locked" }>;
+  onRetry: () => void;
+}) {
+  if (state.status === "waking") {
+    return (
+      <div role="status" className="mt-16 text-center">
+        <p className="flex items-center justify-center gap-2 text-fg"><Spinner /> Waking inkhand up…</p>
+        <p className="mt-2 text-sm text-muted">It sleeps when nobody uses it. This takes up to a minute.</p>
+      </div>
+    );
+  }
   if (state.status === "loading") {
     return (
       <p role="status" className="mt-16 flex items-center justify-center gap-2 text-muted">
