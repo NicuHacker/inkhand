@@ -2,12 +2,13 @@
 from __future__ import annotations
 
 import re
+from functools import partial
 
 from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import FileResponse, Response
 
 from .. import engine
-from ..schemas import CharOut, JobOut, LibraryCreate, LibraryCreated, LibraryOut, VariantOut, VariantPatch
+from ..schemas import CharOut, JobOut, LibraryCreate, LibraryCreated, LibraryOut, SheetReport, VariantOut, VariantPatch
 from ..uploads import load_image
 from . import Ctx
 from .samples import load_layout
@@ -18,15 +19,14 @@ VARIANT_ID = re.compile(r"^u[0-9a-f]{4,6}_\d{1,3}$")
 
 @router.post("/libraries", status_code=202)
 def create_library(ctx: Ctx, body: LibraryCreate) -> LibraryCreated:
-    """Start building a library from an uploaded alphabet sheet. Poll the returned job for progress."""
+    """Start building a library from uploaded sheets (alphabet sheets or guide pages). Poll the returned job."""
     store = ctx.store
-    photo_path = store.path("samples", body.sample_id) / "photo.png"
-    layout = load_layout(ctx, body.layout_id)
-    lib_id, workdir = store.create("libraries", status="building", sample_id=body.sample_id,
-                                   layout_id=body.layout_id)
+    sheets = body.sheet_list()
+    loaded = [(store.path("samples", s.sample_id) / "photo.png", load_layout(ctx, s.layout_id)) for s in sheets]
+    lib_id, workdir = store.create("libraries", status="building", sheets=[s.model_dump() for s in sheets])
 
     def work(report):
-        return engine.build(load_image(photo_path), layout, workdir, report)
+        return engine.build([(partial(load_image, path), layout) for path, layout in loaded], workdir, report)
 
     job = ctx.jobs.submit(
         "build_library", work,
@@ -55,7 +55,17 @@ def get_library(ctx: Ctx, lib_id: str) -> LibraryOut:
     if out.status == "ready":
         index = engine.library_index(store.lib_dir(lib_id))
         out = out.model_copy(update={**engine.coverage(index, store.disabled(lib_id)),
-                                     "source_line_spacing": index.get("source_line_spacing")})
+                                     "source_line_spacing": index.get("source_line_spacing"),
+                                     "sheets": _sheet_reports(meta)})
+    return out
+
+
+def _sheet_reports(meta: dict) -> list[SheetReport]:
+    reports = (meta.get("result") or {}).get("sheets") or []
+    out = []
+    for sheet, report in zip(meta.get("sheets", []), reports, strict=False):
+        report = report or {}
+        out.append(SheetReport(**sheet, lines=report.get("lines", []), warnings=report.get("warnings", [])))
     return out
 
 

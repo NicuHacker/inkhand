@@ -101,3 +101,98 @@ def printed_lines(src: str | np.ndarray, min_width: int = 250) -> list[PrintedLi
         found.append(PrintedLine(float(xs.min()), float(xs.max()), (float(k[0]), float(k[1]))))
     found.sort(key=lambda L: L.y((L.x0 + L.x1) / 2))
     return found
+
+
+class Curve:
+    """A ruled line that may bend: y sampled on a shared grid of x positions, linear in between.
+
+    Curves on the same grid can be shifted (`c + dy`) and blended (`a.blend(b, t)`), which is how
+    missing lines are filled in between, above and below the ones that were found.
+    """
+
+    def __init__(self, xs: np.ndarray, ys: np.ndarray, seen: np.ndarray | None = None):
+        self.xs, self.ys = np.asarray(xs, float), np.asarray(ys, float)
+        #: Where the line was actually seen in the photo (per x sample); None for a line filled in.
+        self.seen = None if seen is None else np.asarray(seen, bool)
+
+    def __call__(self, x):
+        return np.interp(x, self.xs, self.ys)
+
+    def __add__(self, dy: float) -> Curve:
+        return Curve(self.xs, self.ys + dy)
+
+    def __sub__(self, dy: float) -> Curve:
+        return Curve(self.xs, self.ys - dy)
+
+    def blend(self, other: Curve, t: float) -> Curve:
+        return Curve(self.xs, self.ys + (other.ys - self.ys) * t)
+
+
+def notebook_rule_curves(src: str | np.ndarray, ink: np.ndarray, spacing: float, x0: int, x1: int,
+                         strip: int = 60, background: np.ndarray | None = None) -> list[Curve]:
+    """Follow each light-blue ruled line across the page, strip by strip, as a `Curve` (top to bottom).
+
+    Unlike `notebook_rules`, nothing assumes the lines are straight or gently curved: each line is
+    traced from one strip to the next, so pages that bend near the spine or bulge at the bottom work.
+    `spacing` is the approximate distance between the lines in pixels.
+    """
+    img = _read(src).astype(np.float32)
+    n = img / np.maximum(paper_background(img) if background is None else background, 1)
+    cyan = np.clip((n[:, :, 0] - n[:, :, 2]) * 6, 0, 1)
+    cyan[ink > 0.3] = 0
+    centers = np.arange(x0 + strip // 2, x1 - strip // 2, strip // 2)
+    peaks: list[np.ndarray] = []
+    for c in centers:
+        prof = cv2.GaussianBlur(cyan[:, c - strip // 2:c + strip // 2].sum(1).reshape(-1, 1), (1, 5), 0).ravel()
+        top = prof.max()
+        found = find_peaks(prof, distance=max(3, int(0.6 * spacing)), height=top * 0.25)[0] if top > 0 else []
+        peaks.append(np.asarray(found, float))
+    S = len(centers)
+    used = [np.zeros(len(p), bool) for p in peaks]
+    tol, max_miss = 0.22 * spacing, 4
+
+    def follow(s0: int, y0: float) -> np.ndarray:
+        ys = np.full(S, np.nan)
+        ys[s0] = y0
+        for step in (1, -1):
+            y, slope, miss, s = y0, 0.0, 0, s0 + step
+            while 0 <= s < S and miss < max_miss:
+                pred = y + slope * step
+                p = peaks[s]
+                j = int(np.argmin(np.abs(p - pred))) if len(p) else -1
+                if j >= 0 and abs(p[j] - pred) < tol:
+                    slope = 0.7 * slope + 0.3 * (p[j] - y) * step
+                    y, miss = p[j], 0
+                    ys[s] = y
+                    used[s][j] = True
+                else:
+                    y, miss = pred, miss + 1
+                s += step
+        return ys
+
+    tracks: list[np.ndarray] = []
+    order = sorted(range(S), key=lambda s: (-len(peaks[s]), abs(s - S // 2)))
+    for s in order:                                  # seed from the richest strips first
+        for j in range(len(peaks[s])):
+            if used[s][j]:
+                continue
+            used[s][j] = True
+            ys = follow(s, peaks[s][j])
+            if np.count_nonzero(~np.isnan(ys)) >= max(6, 0.4 * S):
+                tracks.append(ys)
+
+    curves: list[Curve] = []
+    for ys in tracks:
+        ok = ~np.isnan(ys)
+        filled = np.interp(np.arange(S), np.nonzero(ok)[0], ys[ok])
+        # A three-point median removes a stray peak without flattening the line's bends.
+        sm = filled.copy()
+        sm[1:-1] = np.median(np.stack([filled[:-2], filled[1:-1], filled[2:]]), 0)
+        curves.append(Curve(centers, sm, seen=ok))
+    curves.sort(key=lambda c: float(np.median(c.ys)))
+    out: list[Curve] = []
+    for c in curves:                                 # the same line traced twice
+        if out and np.median(np.abs(c.ys - out[-1].ys)) < 0.35 * spacing:
+            continue
+        out.append(c)
+    return out

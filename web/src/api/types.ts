@@ -65,6 +65,36 @@ export interface Library {
   missing: string[];
   source_line_spacing: number | null;
   expires_at: number | null;
+  /** How each photo the library was built from was read (guide pages report every line). */
+  sheets: SheetReport[];
+}
+
+/** POST /api/libraries: one sheet (`sample_id` + `layout_id`) or several (`sheets`, at most 6). */
+export type LibraryCreate =
+  | { sample_id: string; layout_id: string }
+  | { sheets: { sample_id: string; layout_id: string }[] };
+
+/** GET /api/guide: what to write on each page, so a photo can be read without a layout file. */
+export interface Guide {
+  /** Each character is written this many times. */
+  variants: number;
+  /** `layout_id` is "guide-<page>"; each string in `lines` is one ruled line. */
+  pages: { page: number; layout_id: string; lines: string[] }[];
+}
+
+export type LineStatus = "ok" | "unsure" | "unclear" | "missing";
+
+export interface SheetReport {
+  sample_id: string;
+  layout_id: string;
+  lines: {
+    chars: string;
+    status: LineStatus;
+    /** x0, y0, x1, y1 in the pixels of the uploaded photo. */
+    box: [number, number, number, number] | null;
+    groups: { char: string; box: [number, number, number, number]; variants: number }[];
+  }[];
+  warnings: string[];
 }
 
 /** One stored variant of a character, as GET /api/libraries/{id}/glyphs lists it. */

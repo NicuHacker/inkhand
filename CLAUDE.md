@@ -19,6 +19,10 @@ npm --prefix web test; npm --prefix web run lint; npm --prefix web run typecheck
 
 inkhand extract data/samples/alphabet_sheet.jpg layouts/nicu_alphabet_sheet.json   # -> data/raw
 inkhand build --layout layouts/nicu_alphabet_sheet.json                            # -> data/lib
+inkhand guide                                    # what friends write on each page (no layout file needed)
+inkhand read photo.jpg --page 1 --out data/raw_guided/1   # read a guided page (+ report.jpg to check)
+inkhand build --raw data/raw_guided/1 --raw data/raw_guided/2 --lib data/lib_friend    # merge pages
+python scripts/check_guided.py                   # guided reader vs. the hand-made layout of Nicu's sheet
 inkhand write examples/sample.txt out/sample.jpg --seed 2
 inkhand contact --out out/contact.png
 inkhand lines data/worksheets/page_99.jpg
@@ -30,7 +34,11 @@ After touching extraction or library code, rerun `extract` + `build` + `contact`
 ## Pipeline and where things live
 1. `ink.py`: soft ink mask = darkness after dividing by a median-blurred paper estimate, from G/R channels.
 2. `rules.py`: `notebook_rules` (light-blue rules, strip peaks + robust poly fit) and `printed_lines` (dark worksheet lines).
-3. `extract.py`: `SheetExtractor`, driven by a layout JSON in `layouts/`.
+3. `extract.py`: `SheetExtractor`, driven by a layout JSON in `layouts/`; `merge_raw` joins several sheets.
+   `guided.py`: `GuidedSheet` reads a page of the writing guide (`GUIDE`) on any lined paper, with no
+   layout: scale to `SP` = 74, trace the bending ruled lines (`rules.notebook_rule_curves`), give each
+   piece of ink to its line, split each line into groups of three with a small dynamic programme, and
+   report every line (`ok`, `unsure`, `unclear`, `missing`) instead of guessing.
 4. `library.py`: `build_library` drops bad variants, `clean`s crumbs, and synthesises `,` `Ș` `ș` `:` `;` `„` `”` `–` from real strokes.
 5. `hand.py`: `Hand` (variant picking, aliases ş→ș), `transform`, `Variation`, `word_glyphs`.
 6. `render.py`: `PageStyle`, `layout` (word wrap + line drift), `render_text`.
@@ -104,6 +112,12 @@ call it and never the engine directly. `store.py` owns everything on disk under 
 - The extraction heuristics in `extract.py` (`_window`, the `DESCENDERS` and `MARKS` sets, cutting bridges between
   rows, ruled-line remnants) were tuned visually on the real sheet. If you change them, compare the glyph
   counts (currently 82 chars / 251 raw variants → 90 chars / 275 glyphs) and the contact sheet before and after.
+- **The guided reader** is checked on Nicu's real sheet with `scripts/check_guided.py` (66 of 72 groups;
+  the misses are letters written off the line), and on a real guide page written in two columns with a
+  pale pen on a speckled desk: `inkhand read data/samples/guide_page1.jpg --page 1` (18 of 21 lines `ok`,
+  the rest `unsure`; look at `report.jpg`). Run both after changing `guided.py`, `rules.py` or `ink.py`, and keep
+  `pytest tests/test_guided.py` green: those pages are drawn from the synthetic glyphs. It must stay
+  deterministic: no probabilistic OpenCV calls (e.g. `HoughLinesP`).
 - Text and comments are in English. User-facing sample text is in Romanian, the writer's language.
 - Glyph PNGs are 8-bit alpha (255 = ink). Never save glyphs as JPEG.
 

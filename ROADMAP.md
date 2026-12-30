@@ -34,6 +34,17 @@ POST /render               {text, style} -> image/pdf
 POST /worksheets/fill      {photo, sections, frames, page_quad} -> files
 ```
 
+## v0.2.x — for friends: anyone with the link, their own handwriting
+- [x] **Guided pages**: a writing guide (2 pages, each character 3 times, one pair per line) read from
+      any lined notebook page with no layout file; several photos merge into one library; every line
+      is reported so it can be checked (`inkhand guide` / `inkhand read`, `GET /api/guide`, `sheets`)
+- [ ] Guide and upload screen in the web app, with a check step that shows each line on the photo
+- [ ] Add more photos later: more guide pages, or box single letters on any photo (school notebooks)
+- [ ] Keep a library while it is used; the browser remembers yours; a private link to bookmark;
+      installable as an app
+- [ ] Public version without the owner's handwriting; the owner's library private to his link
+- [ ] Deploy for free: API on Render, libraries in Supabase Storage, front end on Netlify; rate limits
+
 ## v0.3 — accuracy
 - [ ] **Automatic template extraction**: detect the 4 corner markers of `inkhand template` sheets,
       warp to the known layout, read every box — no hand-written layout file

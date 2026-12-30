@@ -12,7 +12,8 @@ import numpy as np
 from PIL import Image
 
 from inkhand import Hand, PageStyle, blank_page, render_pages
-from inkhand.extract import extract_sheet
+from inkhand.extract import extract_sheet, merge_raw
+from inkhand.guided import GUIDE, VARIANTS, read_guided_sheet
 from inkhand.library import REQUIRED, build_library
 from inkhand.paper import find_sheet, whole_photo, write_on_sheet
 from inkhand.rules import PrintedLine, printed_lines
@@ -72,21 +73,59 @@ def coverage(index: dict, disabled: set[str]) -> dict:
     }
 
 
-def build(photo: np.ndarray, layout: dict, workdir: Path, report) -> dict:
-    """Extract glyphs from an alphabet-sheet photo and build the library into workdir/lib."""
-    report("finding ink and ruled lines", 0.1)
-    try:
-        raw = extract_sheet(photo, layout, str(workdir / "raw"))
-    except (KeyError, IndexError, TypeError) as e:
-        raise ValueError("This photo does not match the chosen layout: its ruled lines or rows are not "
-                         "where the layout expects them.") from e
-    if not raw["glyphs"]:
-        raise ValueError("No handwriting was found where the layout expects it.")
+GUIDE_PREFIX = "guide-"
+
+
+def guide() -> dict:
+    """What to write on each page of the writing guide."""
+    return {"variants": VARIANTS,
+            "pages": [{"page": p, "layout_id": f"{GUIDE_PREFIX}{p}", "lines": lines} for p, lines in GUIDE.items()]}
+
+
+def guided_layout(layout_id: str) -> dict | None:
+    """The built-in layout for page N of the guide (`guide-N`), or None for any other id."""
+    if layout_id.startswith(GUIDE_PREFIX) and layout_id[len(GUIDE_PREFIX):].isdigit():
+        page = int(layout_id[len(GUIDE_PREFIX):])
+        if page in GUIDE:
+            return {"guided_page": page, "_comment": f"Page {page} of the writing guide, on any lined paper: "
+                                                     "no measuring needed."}
+    return None
+
+
+def build(sheets: list, workdir: Path, report) -> dict:
+    """Read every sheet, merge their glyphs and build one library into workdir/lib.
+
+    `sheets` is a list of (photo, layout): the photo as a BGR array or a function returning one (so only
+    one photo is in memory at a time), the layout a layout file's contents or `guided_layout(...)`.
+    """
+    reports, raws = [], []
+    for i, (photo, layout) in enumerate(sheets):
+        which = f" {i + 1} of {len(sheets)}" if len(sheets) > 1 else ""
+        report(f"reading photo{which}", 0.05 + 0.55 * i / len(sheets))
+        out = workdir / "sheets" / str(i)
+        img = photo() if callable(photo) else photo
+        try:
+            if "guided_page" in layout:
+                meta = read_guided_sheet(img, layout["guided_page"], out)
+            else:
+                meta = extract_sheet(img, layout, str(out))
+        except (KeyError, IndexError, TypeError) as e:
+            raise ValueError(f"Photo{which} does not match the chosen layout: its ruled lines or rows are not "
+                             "where the layout expects them.") from e
+        if not meta["glyphs"]:
+            raise ValueError(f"No handwriting was found on the ruled lines of photo{which}." if "guided_page" in layout
+                             else "No handwriting was found where the layout expects it.")
+        reports.append(meta.get("report"))
+        raws.append((out, layout.get("skip_variants", [])))
     report("cleaning glyphs and building missing characters", 0.6)
-    lib = build_library(workdir / "raw", workdir / "lib", skip=layout.get("skip_variants", []))
+    # The first sheet keeps its indices through the merge, so its skips go to build_library as before
+    # (which also leaves skipped variants available as sources for Ș/ș); later sheets are skipped here.
+    first_skip = raws[0][1]
+    merge_raw([(raws[0][0], [])] + raws[1:], workdir / "raw")
+    lib = build_library(workdir / "raw", workdir / "lib", skip=first_skip)
     report("done", 1.0)
     return {"char_count": len(lib["glyphs"]), "glyph_count": sum(len(v) for v in lib["glyphs"].values()),
-            "missing": lib["missing"]}
+            "missing": lib["missing"], "sheets": reports}
 
 
 def tinted_glyph(path: Path, ink: str) -> bytes:

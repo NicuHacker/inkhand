@@ -12,7 +12,7 @@ export const PASSWORD = "the owner's password";
 
 export const LIBRARY: Library = {
   id: "demo", status: "ready", error: null, is_demo: true, char_count: 90, glyph_count: 275, enabled_count: 275,
-  missing: [], source_line_spacing: 74, expires_at: null,
+  missing: [], source_line_spacing: 74, expires_at: null, sheets: [],
 };
 
 function variants(char: string, n: number): GlyphChar {

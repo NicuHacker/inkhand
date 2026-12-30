@@ -49,9 +49,62 @@ class LayoutOut(BaseModel):
     image_size: list[int] | None = None
 
 
+class SheetIn(Strict):
+    sample_id: str
+    layout_id: str = Field(description="a layout file's id, or `guide-<page>` for a page of the writing guide")
+
+
 class LibraryCreate(Strict):
+    """Build a library from one sheet (`sample_id` + `layout_id`) or from several (`sheets`)."""
+    sample_id: str | None = None
+    layout_id: str | None = None
+    sheets: list[SheetIn] | None = Field(None, min_length=1, max_length=6)
+
+    @model_validator(mode="after")
+    def one_way(self):
+        single = self.sample_id is not None or self.layout_id is not None
+        if self.sheets is not None and single:
+            raise ValueError("give either `sheets`, or `sample_id` and `layout_id`, not both")
+        if self.sheets is None and not (self.sample_id and self.layout_id):
+            raise ValueError("give `sample_id` and `layout_id`, or `sheets`")
+        return self
+
+    def sheet_list(self) -> list[SheetIn]:
+        return self.sheets or [SheetIn(sample_id=self.sample_id, layout_id=self.layout_id)]
+
+
+class GuidePage(BaseModel):
+    page: int
+    layout_id: str
+    lines: list[str] = Field(description="one string per ruled line; each character is written `variants` times")
+
+
+class GuideOut(BaseModel):
+    variants: int
+    pages: list[GuidePage]
+
+
+class GroupReport(BaseModel):
+    char: str
+    box: list[int] = Field(description="x0, y0, x1, y1 in the pixels of the uploaded photo")
+    variants: int
+
+
+class LineReport(BaseModel):
+    chars: str
+    status: Literal["ok", "unsure", "unclear", "missing"] = Field(
+        description="ok: read; unsure: read, but the groups were close together; unclear: could not be "
+                    "split into its groups; missing: no line with writing for it")
+    box: list[int] | None
+    groups: list[GroupReport]
+
+
+class SheetReport(BaseModel):
+    """How one sheet was read. Guided pages report every line; layout sheets only name the sheet."""
     sample_id: str
     layout_id: str
+    lines: list[LineReport] = []
+    warnings: list[str] = []
 
 
 class LibraryCreated(BaseModel):
@@ -80,6 +133,7 @@ class LibraryOut(BaseModel):
     missing: list[str] = []
     source_line_spacing: float | None = None
     expires_at: float | None = None
+    sheets: list[SheetReport] = []
 
 
 class VariantOut(BaseModel):
