@@ -179,6 +179,13 @@ describe("Write page", () => {
     expect(await screen.findByText("No handwriting library yet")).toBeInTheDocument();
   });
 
+  it("says which setting to fix when the hosted server has no library", async () => {
+    fakeApi({ locked: false, config: { demo_library: null, library_problem: "HTTP 401 from the library URL" } });
+    render(<App />);
+    expect(await screen.findByText("The handwriting library didn't load")).toBeInTheDocument();
+    expect(screen.getByText("HTTP 401 from the library URL")).toBeInTheDocument();
+  });
+
   it("waits for a sleeping server to wake up", async () => {
     const { renders } = fakeApi({ waking: { times: 2, status: 504 } });
     render(<App />);
@@ -227,7 +234,7 @@ describe("Private site", () => {
     expect(await screen.findByRole("img", { name: /Handwritten page 1 of 1/ })).toBeInTheDocument();
     expect(signIns).toEqual(["a guess", PASSWORD]);
 
-    await user.click(screen.getByRole("button", { name: "Sign Out" }));
+    await user.click(screen.getAllByRole("button", { name: "Sign Out" })[0]!);
     expect(await screen.findByRole("heading", { name: "A private tool" })).toBeInTheDocument();
   });
 
@@ -235,6 +242,6 @@ describe("Private site", () => {
     fakeApi({ locked: false });
     render(<App />);
     expect(await screen.findByRole("img", { name: /Handwritten page 1 of 1/ })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Sign Out" })).toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: "Sign Out" }).length).toBeGreaterThan(0);
   });
 });

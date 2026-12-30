@@ -43,6 +43,8 @@ export interface ApiConfig {
   formats: ExportFormat[];
   /** The API serves only its owner, who signs in with a password (owner.py). */
   private: boolean;
+  /** Why the server could not fetch its handwriting library (hosted setups), or null. */
+  library_problem: string | null;
 }
 
 export interface Session {

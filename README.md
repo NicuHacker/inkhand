@@ -2,6 +2,11 @@
 
 **Your own handwriting, from a few phone photos. No font file, no machine-learning model.**
 
+**Live site: [inkhand.netlify.app](https://inkhand.netlify.app)**. It writes in my handwriting, so the tools
+are private to me: visitors get the home page and a tour of each page, and I sign in to use it. The stack:
+a Python engine (OpenCV, NumPy), a FastAPI server on Render and a React + TypeScript app on Netlify, all on
+free plans ([how it's deployed](deploy/README.md)).
+
 inkhand cuts the real letters out of photos of your handwriting and builds a library of
 glyphs, keeping several versions of each character. It then writes any new text with them, adding the
 small irregularities that make handwriting look handwritten. You can export clean pages, or write the
