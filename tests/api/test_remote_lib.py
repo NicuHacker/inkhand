@@ -6,7 +6,8 @@ from pathlib import Path
 
 import pytest
 
-from inkhand_api.remote_lib import api_url, clean, request_headers, unpack
+from inkhand_api import remote_lib
+from inkhand_api.remote_lib import api_url, clean, github_diagnosis, request_headers, unpack
 
 ROOT = Path(__file__).resolve().parents[2]
 spec = util.spec_from_file_location("pack_library", ROOT / "scripts" / "pack_library.py")
@@ -77,6 +78,27 @@ def test_each_host_gets_the_token_its_way():
     sb = request_headers("https://abc.supabase.co/storage/v1/object/private/lib.zip", "t0k")
     assert sb["apikey"] == "t0k" and "Accept" not in sb
     assert "Authorization" not in request_headers("https://example.org/lib.zip", None)
+
+
+LIB = "https://api.github.com/repos/me/hand/contents/lib.zip"
+
+
+@pytest.mark.parametrize("answers, expected", [
+    ({"user": 401}, "does not accept the token"),
+    ({"user": 200, "repo": 404}, "cannot see me/hand"),
+    ({"user": 200, "repo": 200}, "can see me/hand but cannot read lib.zip"),
+])
+def test_a_github_404_is_narrowed_down_to_the_setting_to_fix(monkeypatch, answers, expected):
+    def status(url, token):
+        return answers["user"] if url.endswith("/user") else answers["repo"]
+    monkeypatch.setattr(remote_lib, "_status", status)
+    why = github_diagnosis(LIB, "secret-t0ken")
+    assert expected in why and "secret-t0ken" not in why
+
+
+def test_a_github_404_without_a_token_asks_for_one():
+    assert "must be set" in github_diagnosis(LIB, None)
+    assert github_diagnosis("https://example.org/lib.zip", "t") is None
 
 
 def test_unpack_needs_a_lib_json(tmp_path):

@@ -73,6 +73,43 @@ def problem(e: Exception) -> str:
     return f"{type(e).__name__} while fetching the library"
 
 
+GITHUB_CONTENTS = re.compile(r"^https://api\.github\.com/repos/([^/]+)/([^/]+)/contents/([^?]+)")
+
+
+def _status(url: str, token: str | None) -> int:
+    """The HTTP status GitHub answers for this URL with this token (0 if it can't be reached)."""
+    try:
+        with urllib.request.urlopen(urllib.request.Request(url, headers=request_headers(url, token)), timeout=20):
+            return 200
+    except urllib.error.HTTPError as e:
+        return e.code
+    except Exception:                           # noqa: BLE001
+        return 0
+
+
+def github_diagnosis(url: str, token: str | None) -> str | None:
+    """After a 404 from GitHub's contents API, find out which setting is wrong.
+
+    GitHub answers 404 both for a missing file and for a repository the token may not see, so this asks
+    about the token and the repository separately. The answer names the repository and the file (to catch
+    typos), never the token.
+    """
+    m = GITHUB_CONTENTS.match(url)
+    if not m:
+        return None
+    owner, repo, path = m.groups()
+    if not token:
+        return f"{owner}/{repo} is private, so INKHAND_DEMO_LIB_TOKEN must be set"
+    if _status("https://api.github.com/user", token) == 401:
+        return "GitHub does not accept the token: paste it again into INKHAND_DEMO_LIB_TOKEN"
+    if _status(f"https://api.github.com/repos/{owner}/{repo}", token) != 200:
+        return (f"the token in INKHAND_DEMO_LIB_TOKEN cannot see {owner}/{repo}. On GitHub, give that token "
+                f"access to {repo} (Repository access: Only select repositories), and check that Render has "
+                "the same token you edited")
+    return (f"the token can see {owner}/{repo} but cannot read {path}. Give it Contents: Read-only, "
+            f"or check the file name in INKHAND_DEMO_LIB_URL")
+
+
 def request_headers(url: str, token: str | None) -> dict[str, str]:
     """The token as each host wants it; GitHub's contents API also needs to be asked for the raw file."""
     host = urlparse(url).hostname or ""
@@ -133,6 +170,8 @@ def fetch_library(url: str, token: str | None, dest: Path) -> tuple[Path | None,
         lib = unpack(download(url, token), dest)
     except Exception as e:                      # noqa: BLE001
         why = problem(e)
+        if isinstance(e, urllib.error.HTTPError) and e.code == 404 and (detail := github_diagnosis(url, token)):
+            why = f"HTTP 404 from GitHub: {detail}"
         log.error("could not fetch the demo library: %s", why)
         return None, why
     log.warning("demo library fetched into %s", lib)
