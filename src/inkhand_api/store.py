@@ -47,10 +47,16 @@ def read_json(path: Path, default=None):
 class Store:
     def __init__(self, root: Path, ttl_s: float, demo_lib: Path | None = None):
         self.root, self.ttl_s = Path(root), ttl_s
-        self.demo_lib = Path(demo_lib) if demo_lib and (Path(demo_lib) / "lib.json").exists() else None
+        self.demo_lib = None
+        self.set_demo_lib(demo_lib)
         self._lock = threading.Lock()
         for kind in KINDS:
             (self.root / kind).mkdir(parents=True, exist_ok=True)
+
+    def set_demo_lib(self, demo_lib: Path | None) -> None:
+        """Serve this ready library as "demo" (ignored unless it holds a lib.json)."""
+        if demo_lib and (Path(demo_lib) / "lib.json").exists():
+            self.demo_lib = Path(demo_lib)
 
     # -- items -------------------------------------------------------------------------------
     def _is_demo(self, kind: str, item_id: str) -> bool:

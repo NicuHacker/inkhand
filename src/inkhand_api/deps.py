@@ -19,6 +19,7 @@ class AppContext:
     jobs: Jobs
     hands: HandCache
     throttle: Throttle
+    library_problem: str | None = None         # why the demo library could not be fetched, if it couldn't
 
     @classmethod
     def create(cls, settings: Settings) -> AppContext:
