@@ -4,6 +4,7 @@ import type { ApiConfig, FillRequest, GlyphChar, Library, RenderRequest, Workshe
 export const CONFIG: ApiConfig = {
   version: "0.1.0", demo_library: "demo", demo_editable: true, max_upload_mb: 15, max_text_chars: 2000,
   ttl_days: 7, formats: ["png", "jpeg", "pdf"], private: false,
+  library_problem: null,
 };
 
 /** The password the fake API accepts when it is private. */

@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from inkhand_api.remote_lib import request_headers, unpack
+from inkhand_api.remote_lib import api_url, clean, request_headers, unpack
 
 ROOT = Path(__file__).resolve().parents[2]
 spec = util.spec_from_file_location("pack_library", ROOT / "scripts" / "pack_library.py")
@@ -32,10 +32,28 @@ def test_the_server_starts_with_a_library_fetched_from_a_url(make_client, lib_di
     assert c.post("/api/render", json={"library_id": "demo", "text": "salut"}).status_code == 200
 
 
-def test_a_failed_download_still_starts_the_server_without_a_library(make_client, tmp_path):
-    c = make_client(demo_lib=None, demo_lib_url=(tmp_path / "missing.zip").as_uri())
-    assert c.get("/api/healthz").status_code == 200
+def test_a_failed_download_still_starts_the_server_and_says_why(make_client, tmp_path):
+    c = make_client(demo_lib=None, demo_lib_url=(tmp_path / "missing.zip").as_uri(), demo_lib_token="secret-t0ken")
+    health = c.get("/api/healthz").json()
+    assert health["library"] == "missing" and "INKHAND_DEMO_LIB_URL" in health["library_problem"]
+    assert "secret-t0ken" not in str(health) and "missing.zip" not in str(health)
     assert c.get("/api/config").json()["demo_library"] is None
+
+
+def test_health_tells_whether_the_library_is_there(client, make_client):
+    assert client.get("/api/healthz").json()["library"] == "loaded"
+    assert make_client(demo_lib=None).get("/api/healthz").json() | {"version": ""} == {
+        "status": "ok", "version": "", "library": "none", "library_problem": None}
+
+
+def test_pasted_settings_and_github_links_are_tidied():
+    assert clean('  "github_pat_x"\n') == "github_pat_x" and clean("  ") is None
+    api = "https://api.github.com/repos/me/hand/contents/lib.zip"
+    assert api_url(api) == api
+    assert api_url("https://github.com/me/hand") == api
+    assert api_url("https://github.com/me/hand/blob/main/lib.zip") == api + "?ref=main"
+    assert api_url("https://raw.githubusercontent.com/me/hand/main/lib.zip") == api + "?ref=main"
+    assert api_url("https://abc.supabase.co/storage/v1/object/b/lib.zip").startswith("https://abc.supabase.co")
 
 
 def test_unpack_finds_lib_json_in_a_folder_and_keeps_only_glyph_files(tmp_path):

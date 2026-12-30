@@ -39,6 +39,16 @@ export function StatusScreen({ state, onRetry }: {
       </p>
     );
   }
+  if (state.status === "no-library" && state.config.private) {
+    return (
+      <Card title="The handwriting library didn't load" onRetry={onRetry}>
+        <p>The server is running, but it couldn't fetch the library it writes with
+          {state.config.library_problem ? <>: <span className="text-fg">{state.config.library_problem}</span>.</> : "."}</p>
+        <p>Fix the setting in the API service's environment on Render. The server tries again every five
+          minutes, and at once after a redeploy.</p>
+      </Card>
+    );
+  }
   if (state.status === "no-library") {
     return (
       <Card title="No handwriting library yet" onRetry={onRetry}>

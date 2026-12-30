@@ -11,7 +11,6 @@ import contextlib
 import logging
 import os
 from contextlib import asynccontextmanager
-from dataclasses import replace
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -26,6 +25,7 @@ from .routers import libraries, meta, render, samples, session, worksheets
 from .store import NotFound
 
 log = logging.getLogger("inkhand_api")
+LIBRARY_RETRY_S = 300
 EXPOSED_HEADERS = ["X-Page-Count", "X-Page-Index", "X-Missing-Chars", "X-Fill-Log", "Content-Disposition"]
 
 
@@ -37,21 +37,37 @@ async def _sweep_forever(ctx: AppContext) -> None:
             log.info("deleted %d expired item(s)", n)
 
 
+def _fetch_demo(ctx: AppContext) -> None:
+    s = ctx.settings
+    lib, ctx.library_problem = fetch_library(s.demo_lib_url or "", s.demo_lib_token, s.store_dir / "demo_lib")
+    ctx.store.set_demo_lib(lib)
+
+
+async def _fetch_until_found(ctx: AppContext) -> None:
+    """Free hosting restarts rarely: a library that failed to download is tried again every few minutes."""
+    while ctx.store.demo_lib is None:
+        await asyncio.sleep(LIBRARY_RETRY_S)
+        await asyncio.to_thread(_fetch_demo, ctx)
+
+
 def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or Settings.from_env()
-    if settings.demo_lib is None and settings.demo_lib_url:
-        lib = fetch_library(settings.demo_lib_url, settings.demo_lib_token, settings.store_dir / "demo_lib")
-        settings = replace(settings, demo_lib=lib)
     ctx = AppContext.create(settings)
+    remote = settings.demo_lib is None and bool(settings.demo_lib_url)
+    if remote:
+        _fetch_demo(ctx)
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         ctx.store.sweep()
-        sweeper = asyncio.create_task(_sweep_forever(ctx))
+        tasks = [asyncio.create_task(_sweep_forever(ctx))]
+        if remote and ctx.store.demo_lib is None:
+            tasks.append(asyncio.create_task(_fetch_until_found(ctx)))
         yield
-        sweeper.cancel()
-        with contextlib.suppress(asyncio.CancelledError):
-            await sweeper
+        for task in tasks:
+            task.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await task
         ctx.jobs.shutdown()
 
     app = FastAPI(title="inkhand API", version=__version__, lifespan=lifespan,

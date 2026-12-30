@@ -16,7 +16,9 @@ from __future__ import annotations
 
 import io
 import logging
+import re
 import shutil
+import urllib.error
 import urllib.request
 import zipfile
 from pathlib import Path, PurePosixPath
@@ -26,6 +28,49 @@ log = logging.getLogger("inkhand_api")
 MAX_ZIP_BYTES = 50 * 1024 * 1024
 MAX_UNPACKED_BYTES = 200 * 1024 * 1024
 ALLOWED = {".json", ".png"}
+
+
+GITHUB_PAGE = re.compile(r"^https://github\.com/([^/]+)/([^/]+?)(?:\.git)?(?:/(?:blob|raw)/([^/]+)/(.+))?/?$")
+GITHUB_RAW = re.compile(r"^https://raw\.githubusercontent\.com/([^/]+)/([^/]+)/([^/]+)/(.+)$")
+
+
+def clean(value: str | None) -> str | None:
+    """A pasted setting without the spaces, line breaks and quotes that copying tends to add."""
+    value = (value or "").strip().strip("\"'").strip()
+    return value or None
+
+
+def api_url(url: str) -> str:
+    """Any link to a file in a GitHub repository, as the contents-API URL a token can read.
+
+    Accepts the page of the file (github.com/<o>/<r>/blob/<branch>/<path>), its raw link, or just the
+    repository (then the file is lib.zip). Other URLs are returned as they are.
+    """
+    if m := GITHUB_PAGE.match(url):
+        owner, repo, ref, path = m.groups()
+        query = f"?ref={ref}" if ref else ""
+        return f"https://api.github.com/repos/{owner}/{repo}/contents/{path or 'lib.zip'}{query}"
+    if m := GITHUB_RAW.match(url):
+        owner, repo, ref, path = m.groups()
+        return f"https://api.github.com/repos/{owner}/{repo}/contents/{path}?ref={ref}"
+    return url
+
+
+def problem(e: Exception) -> str:
+    """Why the download failed, in words that point at the setting to fix and contain no secret."""
+    if isinstance(e, urllib.error.HTTPError):
+        hint = {401: "the token is wrong or has expired (INKHAND_DEMO_LIB_TOKEN)",
+                403: "the token may not read that repository's contents (INKHAND_DEMO_LIB_TOKEN)",
+                404: "the file is not there, or the token cannot see that repository "
+                     "(INKHAND_DEMO_LIB_URL / INKHAND_DEMO_LIB_TOKEN)"}.get(e.code, "")
+        return f"HTTP {e.code} from the library URL" + (f": {hint}" if hint else "")
+    if isinstance(e, urllib.error.URLError):
+        return "could not connect to the library URL (INKHAND_DEMO_LIB_URL)"
+    if isinstance(e, zipfile.BadZipFile):
+        return "the library URL did not return a zip file (INKHAND_DEMO_LIB_URL)"
+    if isinstance(e, ValueError):
+        return str(e)
+    return f"{type(e).__name__} while fetching the library"
 
 
 def request_headers(url: str, token: str | None) -> dict[str, str]:
@@ -80,12 +125,15 @@ def unpack(data: bytes, dest: Path) -> Path:
     return found[0].parent
 
 
-def fetch_library(url: str, token: str | None, dest: Path) -> Path | None:
-    """Download and unpack the library; on any failure log why and return None (the server still starts)."""
+def fetch_library(url: str, token: str | None, dest: Path) -> tuple[Path | None, str | None]:
+    """Download and unpack the library. Returns (its folder, None), or (None, why) on any failure: a missing
+    library must not stop the server."""
+    url, token = api_url(clean(url) or ""), clean(token)
     try:
         lib = unpack(download(url, token), dest)
-    except Exception as e:                      # noqa: BLE001 - a missing demo must not stop the server
-        log.error("could not fetch the demo library: %s", e)
-        return None
-    log.info("demo library fetched into %s", lib)
-    return lib
+    except Exception as e:                      # noqa: BLE001
+        why = problem(e)
+        log.error("could not fetch the demo library: %s", why)
+        return None, why
+    log.warning("demo library fetched into %s", lib)
+    return lib, None

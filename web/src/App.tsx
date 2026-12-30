@@ -46,6 +46,8 @@ export default function App() {
   const [requested] = useState(() => new URLSearchParams(window.location.search).get("library"));
   const { state, retry, reload } = useLibrary(requested);
   const [route, navigate] = useRoute();
+  const signedIn = state.status === "ready" && state.config.private;
+  const leave = () => { void signOut().finally(retry); };
 
   useEffect(() => {
     document.title = { home: "inkhand · your handwriting, from a few photos", write: "Write · inkhand",
@@ -81,9 +83,10 @@ export default function App() {
               <NavLink to="library" current={route} onNavigate={navigate}>Library</NavLink>
               <NavLink to="worksheet" current={route} onNavigate={navigate}>Worksheet</NavLink>
             </nav>
-            {state.status === "ready" && state.config.private && (
-              <Button variant="ghost" className="hidden sm:inline-flex"
-                      onClick={() => { void signOut().finally(retry); }}>Sign Out</Button>
+            {signedIn && (   // on phones the bar is full: Sign Out moves to the footer
+              <span className="hidden sm:block">
+                <Button variant="ghost" className="whitespace-nowrap" onClick={leave}>Sign Out</Button>
+              </span>
             )}
           </div>
         </div>
@@ -96,9 +99,14 @@ export default function App() {
 
       <footer className="border-t border-line/60">
         <p className="mx-auto max-w-7xl px-4 py-5 text-xs leading-relaxed text-muted sm:px-6 lg:px-8">
-          Your text stays in this browser and is sent only to your inkhand API to be written. No fonts, no
-          machine learning: every letter is cut from a photo of real handwriting.
+          What you type stays in this browser and goes only to inkhand's own server to be written. No font and no
+          machine learning in the handwriting: every letter is cut from a photo of real handwriting.
         </p>
+        {signedIn && (
+          <div className="mx-auto max-w-7xl px-4 pb-5 sm:hidden">
+            <Button variant="ghost" className="-ml-4" onClick={leave}>Sign Out</Button>
+          </div>
+        )}
       </footer>
     </div>
   );
